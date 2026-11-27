@@ -36,13 +36,23 @@ def run_generator_duikers(
     start_time = time.perf_counter()
     culvert = GeneratorDuikers(path=path)
 
+    # convert all existing culverts to overige watergangen
+    culvert.convert_known_duikers_to_waterlines(
+        max_distance_duikers=3.0, 
+        min_line_length=1.0,
+        point_tolerance=1e-9,
+        filter_categorie_duikers=[3],
+        filter_categorie_column="categorie"
+    )
+
     # generate all vertices every 10 meters
     step_start_time = time.perf_counter()
     culvert.generate_vertices_along_waterlines()
     logging.info(
         f"   x Generated vertices along waterlines in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
-    )  
+    )
+
     # generate all potential culverts with max lenght = 40
     step_start_time = time.perf_counter()
     culvert.find_potential_culvert_locations()
@@ -50,6 +60,7 @@ def run_generator_duikers(
         f"   x Found potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
     )
+    
     # check intersections culvert with objects and first filter
     step_start_time = time.perf_counter()
     culvert.check_intersections_potential_culverts()
@@ -57,6 +68,7 @@ def run_generator_duikers(
         f"   x Checked intersections potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
     )
+    
     # assing scores to potential culverts
     step_start_time = time.perf_counter()
     culvert.assign_scores_to_potential_culverts()
@@ -64,6 +76,7 @@ def run_generator_duikers(
         f"   x Assigned scores to potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
     )
+    
     # Calculate lengths and angles
     step_start_time = time.perf_counter()
     culvert.calculate_length_and_angles_potential_culverts_2a()
@@ -103,33 +116,15 @@ def run_generator_duikers(
         f"{_format_duration(time.perf_counter() - step_start_time)}"
     )
 
-    #add culverts to overige watergang as objects
+    # add culverts to overige watergang as objects
     step_start_time = time.perf_counter()
     culvert.add_culvert_to_overige_watergang_as_seperate_object()
     logging.info(
         f"   x Added culverts to overige watergang as objects in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
-    )   
-    # # check if culverts are in the right direction
-    # step_start_time = time.perf_counter()
-    # culvert.check_culverts_direction()
-    # logging.info(
-    #     f"   x Checked culverts direction in "
-    #     f"{_format_duration(time.perf_counter() - step_start_time)}"
-    # )
-    # step_start_time = time.perf_counter()
-    # culvert.combine_culvert_with_line()
-    # logging.info(
-    #     f"   x Combined culverts with lines in "
-    #     f"{_format_duration(time.perf_counter() - step_start_time)}"
-    # )
-    # step_start_time = time.perf_counter()
-    # culvert.splits_hydroobject_by_endpoind_of_culverts_and_combine_2()
-    # logging.info(
-    #     f"   x Split hydroobjects at endpoints of culverts in "
-    #     f"{_format_duration(time.perf_counter() - step_start_time)}"
-    # )
+    )
 
+    # change direction overige watergangen based on shortest path
     step_start_time = time.perf_counter()
     culvert.get_shortest_path_from_overige_watergang_to_hydroobjects()
     logging.info(

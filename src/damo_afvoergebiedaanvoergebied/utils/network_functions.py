@@ -1,9 +1,100 @@
 import geopandas as gpd
 import pandas as pd
 import numpy as np
+import numba as nb
 import networkx as nx
 import logging
 from ..utils.general_functions import calculate_angle_difference, calculate_angle
+
+
+@nb.njit()
+def _accumulate_values_graph_numba(
+    from_node_indices,
+    to_node_indices,
+    edge_indices,
+    start_edge_indices,
+    self_node_indices,
+    node_value_positions,
+    values_nodes,
+    edge_value_positions,
+    values_edges,
+    border_node_mask,
+    itself,
+    decimals,
+    round_results,
+):
+    results_nodes = np.zeros(start_edge_indices.shape[0])
+    results_edges = np.zeros(start_edge_indices.shape[0])
+    seen_nodes = np.zeros(border_node_mask.shape[0], dtype=np.bool_)
+    seen_edges = np.zeros(edge_value_positions.shape[0], dtype=np.bool_)
+    scheduled_edges = np.zeros(edge_value_positions.shape[0], dtype=np.bool_)
+    stack = np.empty(edge_indices.shape[0], dtype=np.int64)
+    pred_node_value_positions = np.empty(border_node_mask.shape[0], dtype=np.int64)
+    pred_edge_value_positions = np.empty(edge_value_positions.shape[0], dtype=np.int64)
+
+    for i in range(start_edge_indices.shape[0]):
+        seen_nodes[:] = False
+        seen_edges[:] = False
+        scheduled_edges[:] = False
+        stack_size = 0
+        pred_node_count = 0
+        pred_edge_count = 0
+
+        for edge_row in range(edge_indices.shape[0]):
+            if edge_indices[edge_row] == start_edge_indices[i]:
+                source_node = from_node_indices[edge_row]
+                for predecessor_row in range(edge_indices.shape[0] - 1, -1, -1):
+                    if to_node_indices[predecessor_row] == source_node:
+                        predecessor_edge = edge_indices[predecessor_row]
+                        if not scheduled_edges[predecessor_edge]:
+                            scheduled_edges[predecessor_edge] = True
+                            stack[stack_size] = predecessor_row
+                            stack_size += 1
+
+        while stack_size > 0:
+            stack_size -= 1
+            edge_row = stack[stack_size]
+            edge_index = edge_indices[edge_row]
+            if seen_edges[edge_index]:
+                continue
+            seen_edges[edge_index] = True
+            pred_edge_value_positions[pred_edge_count] = edge_value_positions[
+                edge_index
+            ]
+            pred_edge_count += 1
+
+            node_index = from_node_indices[edge_row]
+            if not seen_nodes[node_index]:
+                seen_nodes[node_index] = True
+                pred_node_value_positions[pred_node_count] = node_value_positions[
+                    node_index
+                ]
+                pred_node_count += 1
+
+                if not border_node_mask[node_index]:
+                    for predecessor_row in range(edge_indices.shape[0] - 1, -1, -1):
+                        if to_node_indices[predecessor_row] == node_index:
+                            predecessor_edge = edge_indices[predecessor_row]
+                            if not scheduled_edges[predecessor_edge]:
+                                scheduled_edges[predecessor_edge] = True
+                                stack[stack_size] = predecessor_row
+                                stack_size += 1
+
+        if itself:
+            pred_node_value_positions[pred_node_count] = node_value_positions[
+                self_node_indices[i]
+            ]
+            pred_node_count += 1
+
+        node_sum = np.sum(values_nodes[pred_node_value_positions[:pred_node_count]])
+        edge_sum = np.sum(values_edges[pred_edge_value_positions[:pred_edge_count]])
+        if round_results:
+            node_sum = np.round(node_sum, decimals)
+            edge_sum = np.round(edge_sum, decimals)
+        results_nodes[i] = node_sum
+        results_edges[i] = edge_sum
+
+    return results_nodes, results_edges
 
 
 def find_predecessors_graph(
@@ -135,46 +226,85 @@ def accumulate_values_graph(
     decimals=None,
 ):
     """Calculate for all node_ids the accumulated values of all predecessors with values."""
-    len_node_ids = np.shape(node_ids)[0]
-    results_nodes = np.zeros(np.shape(node_ids))
-    results_edges = np.zeros(np.shape(node_ids))
     logging.info(f"accumulate values using graph for {len(node_ids)} node(s)")
-    for i in range(node_ids.shape[0]):
-        # print(f" * {i+1}/{len_node_ids} ({(i+1)/len(node_ids):.2%})", end="\r")
-        node_id = node_ids[i]
-        if direction == "upstream":
-            pred_nodes, pred_edges = find_predecessors_graph(
-                from_node_ids,
-                to_node_ids,
-                edge_ids,
-                node_id,
-                border_node_ids,
-                np.array([]),
-            )
-        else:
-            pred_nodes, pred_edges = find_predecessors_graph(
-                to_node_ids,
-                from_node_ids,
-                edge_ids,
-                node_id,
-                border_node_ids,
-                np.array([]),
-            )
-        if itself:
-            pred_nodes = np.append(pred_nodes, node_id)
-        pred_nodes_sum = np.sum(
-            values_nodes[np.searchsorted(values_node_ids, pred_nodes)]
-        )
-        pred_edges_sum = np.sum(
-            values_edges[np.searchsorted(values_edge_ids, pred_edges)]
-        )
-        if decimals is None:
-            results_nodes[i] = pred_nodes_sum
-            results_edges[i] = pred_edges_sum
-        else:
-            results_nodes[i] = np.round(pred_nodes_sum, decimals=decimals)
-            results_edges[i] = np.round(pred_edges_sum, decimals=decimals)
-    return results_nodes, results_edges
+    if direction == "upstream":
+        from_node_ids_direction = from_node_ids
+        to_node_ids_direction = to_node_ids
+    else:
+        from_node_ids_direction = to_node_ids
+        to_node_ids_direction = from_node_ids
+
+    node_to_index = {}
+    for node_id in from_node_ids_direction:
+        if node_id not in node_to_index:
+            node_to_index[node_id] = len(node_to_index)
+    for node_id in to_node_ids_direction:
+        if node_id not in node_to_index:
+            node_to_index[node_id] = len(node_to_index)
+    for node_id in node_ids:
+        if node_id not in node_to_index:
+            node_to_index[node_id] = len(node_to_index)
+    if border_node_ids is not None:
+        for node_id in border_node_ids:
+            if node_id not in node_to_index:
+                node_to_index[node_id] = len(node_to_index)
+
+    edge_to_index = {}
+    for edge_id in edge_ids:
+        if edge_id not in edge_to_index:
+            edge_to_index[edge_id] = len(edge_to_index)
+    for node_id in node_ids:
+        if node_id not in edge_to_index:
+            edge_to_index[node_id] = len(edge_to_index)
+
+    from_node_indices = np.array(
+        [node_to_index[node_id] for node_id in from_node_ids_direction],
+        dtype=np.int64,
+    )
+    to_node_indices = np.array(
+        [node_to_index[node_id] for node_id in to_node_ids_direction],
+        dtype=np.int64,
+    )
+    edge_indices = np.array(
+        [edge_to_index[edge_id] for edge_id in edge_ids],
+        dtype=np.int64,
+    )
+    start_edge_indices = np.array(
+        [edge_to_index[node_id] for node_id in node_ids],
+        dtype=np.int64,
+    )
+    self_node_indices = np.array(
+        [node_to_index[node_id] for node_id in node_ids],
+        dtype=np.int64,
+    )
+
+    node_value_positions = np.zeros(len(node_to_index), dtype=np.int64)
+    for node_id, node_index in node_to_index.items():
+        node_value_positions[node_index] = np.searchsorted(values_node_ids, node_id)
+    edge_value_positions = np.zeros(len(edge_to_index), dtype=np.int64)
+    for edge_id, edge_index in edge_to_index.items():
+        edge_value_positions[edge_index] = np.searchsorted(values_edge_ids, edge_id)
+
+    border_node_mask = np.zeros(len(node_to_index), dtype=np.bool_)
+    if border_node_ids is not None:
+        for node_id in border_node_ids:
+            border_node_mask[node_to_index[node_id]] = True
+
+    return _accumulate_values_graph_numba(
+        from_node_indices,
+        to_node_indices,
+        edge_indices,
+        start_edge_indices,
+        self_node_indices,
+        node_value_positions,
+        values_nodes,
+        edge_value_positions,
+        values_edges,
+        border_node_mask,
+        itself,
+        0 if decimals is None else decimals,
+        decimals is not None,
+    )
 
 
 def find_node_edge_ids_in_directed_graph(

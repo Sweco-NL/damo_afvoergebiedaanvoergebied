@@ -24,6 +24,7 @@ from ..utils.general_functions import (
     line_to_vertices,
     split_waterways_by_endpoints,
 )
+from ..utils.add_existing_duikers import duikers_to_connected_waterlines
 
 def _format_duration(duration_seconds: float) -> str:
     minutes, seconds = divmod(int(duration_seconds), 60)
@@ -81,8 +82,16 @@ class GeneratorDuikers(GeneratorBasis):
     potential_culverts_4: gpd.GeoDataFrame = None           # resultaat met nabewerking
     potential_culverts_5: gpd.GeoDataFrame = None           # resultaat met flips
 
-    # hydroobject including splits by culverts
+    # duiker niet verbonden
+    duiker_niet_verbonden: gpd.GeoDataFrame = None
+
+    # hydroobject including splits by existing culverts
     hydroobject_processed_0: gpd.GeoDataFrame = None
+    # hydroobject including splits by existing and new culverts
+    hydroobject_processed_1: gpd.GeoDataFrame = None
+
+    # overige_watergang including existing culverts (and cut-up)
+    overige_watergang_preprocessed: gpd.GeoDataFrame = None
     # overige_watergang including splits by culverts
     overige_watergang_processed_0: gpd.GeoDataFrame = None
     # overige_watergang including splits by culverts and post process
@@ -96,6 +105,59 @@ class GeneratorDuikers(GeneratorBasis):
 
     folium_map: folium.Map = None
     folium_html_path: Path = None
+
+
+    def convert_known_duikers_to_waterlines(
+        self, 
+        max_distance_duikers: float = 3.0, 
+        min_line_length: float = 1.0,
+        point_tolerance: float = 1e-9,
+        filter_categorie_duikers: list[int] = None,
+        filter_categorie_column: str = "categorie"
+    ):
+        if filter_categorie_duikers is None:
+            duikers_to_convert = self.duiker.copy()
+        else:
+            duikers_to_convert = self.duiker[
+                self.duiker[filter_categorie_column].isin(filter_categorie_duikers)
+            ].copy()
+        hydroobject, overige_watergang, duiker_watergang = (
+            duikers_to_connected_waterlines(
+                hydroobject=self.hydroobject,
+                overige_watergang=self.overige_watergang,
+                duiker=duikers_to_convert,
+                max_distance_duiker=max_distance_duikers,
+                min_line_length=min_line_length,
+                point_tolerance=point_tolerance,
+            )
+        )
+        # hydroobject
+        self.hydroobject_processed_0 = hydroobject.copy()
+        self.hydroobject = hydroobject.copy()
+
+        # overige watergangen
+        self.overige_watergang_processed_0 = pd.concat(
+            [
+                overige_watergang,
+                duiker_watergang
+            ]
+        )
+        self.overige_watergang = self.overige_watergang_processed_0.copy()
+
+        # duikers niet gevonden
+        self.duiker_niet_verbonden = duikers_to_convert[
+            ~duikers_to_convert["code"].isin(duiker_watergang["code"])
+        ].copy()
+
+        if self.write_results:
+            logging.info(
+                f"     - save overige watergangen preprocessed (including culverts)"
+            )
+            self.export_results_to_gpkg_or_nc(list_layers=[
+                "hydroobject_processed_0",
+                "overige_watergang_processed_0",
+                "duiker_niet_verbonden",
+            ])
 
 
     def generate_vertices_along_waterlines(
@@ -180,6 +242,7 @@ class GeneratorDuikers(GeneratorBasis):
             self.write_results = write_results
 
         return self.water_line_pnts, self.duplicates
+
 
     def find_potential_culvert_locations(
         self,
@@ -597,6 +660,7 @@ class GeneratorDuikers(GeneratorBasis):
         )
         return self.potential_culverts_2
 
+
     def calculate_length_and_angles_potential_culverts_2a(
         self,
         factor_angle_on_length=2,
@@ -729,6 +793,7 @@ class GeneratorDuikers(GeneratorBasis):
 
         return self.potential_culverts_2a
 
+
     def filter_potential_culverts_2b(self):
         """Filter potential culverts by length and score groups.
 
@@ -852,6 +917,7 @@ class GeneratorDuikers(GeneratorBasis):
         )
 
         return self.potential_culverts_2b
+
 
     def select_best_potential_culverts_2c(
         self,
@@ -992,6 +1058,7 @@ class GeneratorDuikers(GeneratorBasis):
 
         return self.potential_culverts_3
 
+
     def post_process_potential_culverts(self):
         """Postprocess culverts. removing double culverts, or culverts going to one point from the same waterline. 
 
@@ -1086,7 +1153,6 @@ class GeneratorDuikers(GeneratorBasis):
         return self.potential_culverts_4
 
 
-
     def splits_hydroobject_by_endpoints_of_culverts_and_combine(self):
         """Splits hydroobjects and overige_watergangt the location where culverts are connected. 
         This is done to create a complete and connected network.
@@ -1096,7 +1162,7 @@ class GeneratorDuikers(GeneratorBasis):
         -------
         self.overige_watergang_processed_0: gpd.GeoDataFrame
             overige_watergang after the splits from the culverts
-        self.hydroobject_processed_0: gpd.GeoDataFrame
+        self.hydroobject_processed_1: gpd.GeoDataFrame
             hydroobject after the splits from the culverts
         self.outflow_nodes_overig: gpd.GeoDataFrame
             Outflow points of overige_watergang in hydroobjects
@@ -1129,7 +1195,7 @@ class GeneratorDuikers(GeneratorBasis):
         # These calls are probably the main bottleneck
         step_start = time.perf_counter()
 
-        self.hydroobject_processed_0 = split_waterways_by_endpoints(
+        self.hydroobject_processed_1 = split_waterways_by_endpoints(
             self.hydroobject,
             other_culverts_hydro,
         )
@@ -1156,7 +1222,7 @@ class GeneratorDuikers(GeneratorBasis):
 
             self.export_results_to_gpkg_or_nc(
                 list_layers=[
-                    "hydroobject_processed_0",
+                    "hydroobject_processed_1",
                     "overige_watergang_processed_0",
                 ]
             )
@@ -1214,7 +1280,7 @@ class GeneratorDuikers(GeneratorBasis):
 
         return (
             self.overige_watergang_processed_0,
-            self.hydroobject_processed_0,
+            self.hydroobject_processed_1,
             self.outflow_nodes_overig,
         )
 
@@ -1256,6 +1322,7 @@ class GeneratorDuikers(GeneratorBasis):
             )
 
         return self.overige_watergang_processed_1
+
 
     def combine_culvert_with_line(self):
         """Culverts are combined with the one of the waterlines they are connected to, to form a single linestring. After this funtion the 'check_culverts_direction' function be run again.

@@ -33,7 +33,7 @@ class GeneratorGebiedsOrde(GeneratorBasis):
     waterschap: str = None
 
     hydroobject: gpd.GeoDataFrame = None
-    hydroobject_processed_0: gpd.GeoDataFrame = None
+    hydroobject_processed_1: gpd.GeoDataFrame = None
     hydroobject_processed_1: gpd.GeoDataFrame = None
 
     generate_new_outflow_nodes: bool = False
@@ -45,7 +45,7 @@ class GeneratorGebiedsOrde(GeneratorBasis):
     write_results: bool = False
 
     required_results: list[str] = [
-        "hydroobject_processed_0", 
+        "hydroobject_processed_1", 
         "rws_water",
         "overige_watergang_processed_2", 
         "outflow_nodes_overig",

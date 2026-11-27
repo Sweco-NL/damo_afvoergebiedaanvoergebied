@@ -50,7 +50,7 @@ class GeneratorNetworkLumping(GeneratorBasis):
     hydroobject_extra: gpd.GeoDataFrame = None
     rivieren: gpd.GeoDataFrame = None
 
-    hydroobject_processed_0: gpd.GeoDataFrame = None
+    hydroobject_processed_1: gpd.GeoDataFrame = None
     hydroobject_processed_1: gpd.GeoDataFrame = None
 
     afwateringseenheden: gpd.GeoDataFrame = None

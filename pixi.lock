@@ -105,6 +105,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/parso-0.8.7-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/partd-1.4.2-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/platformdirs-4.10.0-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/plotly-7.1.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/plum-dispatch-2.9.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/pooch-1.9.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/poppler-data-0.4.12-hd8ed1ab_0.conda
@@ -451,10 +452,12 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/82/86/89bd8b5c9b6210380cca47fe93c72988f97f67ea2413a785a68e42d940b8/hydrolib-0.5.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/83/a0/5b0c2f11142ed1dddec842457d3f65eaf71a0080894eb6f018755b319c3a/nbclient-0.10.4-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/8d/9b/d4b1e644385499c8346fa9b622a3f030dce14cd6ef8a1871c221a17a67e7/prometheus_client-0.25.0-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/90/59/e8ec0590b5506be32ea88e975cf782b51ee262ef7c2d873358494c126974/pastastore-2.0.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/96/9f/ebdea6ff4aa5a7916c75a2bff0eb6a649e5e667768ba9708455c210078f0/hkvsobekpy-1.5-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9e/51/17023c0f8f1869d8806b979a2bffa3f861f26a3f1a66b094288323fba52f/rfc3986_validator-0.1.1-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9e/6a/a83720e953b1682d2d109d3c2dbb0bc9bf28cc1cbc205be4ef4be5da709d/jsonpointer-3.1.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/a9/82/0340caa499416c78e5d8f5f05947ae4bc3cba53c9f038ab6e9ed964e22f1/nbformat-5.10.4-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/af/3c/6f42409e5d7e4d8e317b18d15086c161720f1446466e1ffb6ef6afe733ab/pastas-2.0.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/b1/dd/ead9d8ea85bf202d90cc513b533f9c363121c7792674f78e0d8a854b63b4/jupyterlab_pygments-0.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/b8/42/cf027b4ac873b076189d935b135397675dac80cb29acb13e1ab86ad6c631/json5-0.14.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/c1/78/d2881e68894cecdcd05912a9c585cfb776ef1fb38b62c8dba98f12ab3adc/jupyter_server-2.19.0-py3-none-any.whl
@@ -463,6 +466,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/cd/3a/577b549de0cc09d95f11087ee63c739bba856cd3952697eec4c4bb91350a/bleach-6.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/cf/58/8acf1b3e91c58313ce5cb67df61001fc9dcd21be4fadb76c1a2d540e09ed/fqdn-1.5.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/d1/2d/6674563f71c6320841fc300911a55143925112a72a883e2ca71fba4c618d/jupyter_server_terminals-0.5.4-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/d8/0f/4e952fe94c38c4beec323d9d8d5186fd9272cefb10eba5b8af1be7b6adb3/rws_ddlpy-0.11.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/da/42/e921fccf5015463e32a3cf6ee7f980a6ed0f395ceeaa45060b61d86486c2/anyio-4.13.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e0/07/a000fe835f76b7e1143242ab1122e6362ef1c03f23f83a045c38859c2ae0/jupyterlab_server-2.28.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e2/c6/a759ece8f1829d1f162261226fbfd2c6832b3ff7657384045286d2afa384/argon2_cffi_bindings-25.1.0-cp39-abi3-win_amd64.whl
@@ -472,6 +476,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e7/00/3fca040d7cf8a32776d3d81a00c8ee7457e00f80c649f1e4a863c8321ae9/uri_template-1.3.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e9/d6/1fd0646b9bbd9efbb0b8ae21b2325fbef515769a5621c03e31d8eb8da587/notebook-7.5.6-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/eb/6c/6fcde0c8f616ed360ffd3587f7db9e225a7e62b583a04494d2f069cf64ea/jupyter_events-0.12.1-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/ec/68/966f7340097e83e50717981c13d6d6d5e6c9daa1cea562dbe14a6fcdea39/hydropandas-0.20.2-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ed/c9/d7977eaacb9df673210491da99e6a247e93df98c715fc43fd136ce1d3d33/arrow-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ef/af/4fbc8cab944db5d21b7e2a5b8e9211a03a79852b1157e2c102fcc61ac440/pandocfilters-1.5.1-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f4/24/2a3e3df732393fed8b3ebf2ec078f05546de641fe1b667ee316ec1dcf3b7/webencodings-0.5.1-py2.py3-none-any.whl
@@ -1279,7 +1284,7 @@ packages:
   license: BSD-2-Clause
   license_family: BSD
   purls:
-  - pkg:pypi/imageio?source=compressed-mapping
+  - pkg:pypi/imageio?source=hash-mapping
   run_exports: {}
   size: 321602
   timestamp: 1791477236274
@@ -1846,6 +1851,22 @@ packages:
   run_exports: {}
   size: 26308
   timestamp: 1779972894916
+- conda: https://conda.anaconda.org/conda-forge/noarch/plotly-7.1.0-pyhd8ed1ab_0.conda
+  sha256: 156c3109d9fbe41b61b1b4001d59ebedbec17c803ee1dab878444bce0516bd44
+  md5: 7842399da4895e5c5174cf6b44ef1c36
+  depends:
+  - narwhals >=1.15.1
+  - packaging
+  - python >=3.11
+  constrains:
+  - ipywidgets >=7.6
+  license: MIT
+  license_family: MIT
+  purls:
+  - pkg:pypi/plotly?source=compressed-mapping
+  run_exports: {}
+  size: 4790089
+  timestamp: 1790103412929
 - conda: https://conda.anaconda.org/conda-forge/noarch/plum-dispatch-2.9.0-pyhd8ed1ab_0.conda
   sha256: cac00838817971ab0de335360435d06848a6307324076c6edadfa0490ddb7f53
   md5: 77d49f8df60341645e6b81bd990afbc6
@@ -7335,6 +7356,7 @@ packages:
   requires_dist:
   - hydrolib==0.5.0
   - hkvsobekpy>=1.5,<2
+  - hydropandas>=0.20.2,<0.21
   requires_python: ==3.11.*
 - pypi: https://files.pythonhosted.org/packages/00/18/04ea74843dca6f281d30b1b39e6548ea4396c36bf663d506013c8ce5d61d/meshkernel-8.3.0-py3-none-win_amd64.whl
   name: meshkernel
@@ -7836,6 +7858,39 @@ packages:
   - aiohttp ; extra == 'aiohttp'
   - django ; extra == 'django'
   requires_python: '>=3.9'
+- pypi: https://files.pythonhosted.org/packages/90/59/e8ec0590b5506be32ea88e975cf782b51ee262ef7c2d873358494c126974/pastastore-2.0.0-py3-none-any.whl
+  name: pastastore
+  version: 2.0.0
+  sha256: 8d3762236b6955e6507f037b2da9d5780ce1654a900bf75c4cc9194ab9241191
+  requires_dist:
+  - pastas>=1.0.1
+  - tqdm>=4.36
+  - pyyaml
+  - pandas<4.0
+  - pastastore[arcticdb,optional] ; extra == 'full'
+  - hydropandas ; extra == 'full'
+  - hydropandas ; extra == 'extensions'
+  - contextily ; extra == 'optional'
+  - pyproj ; extra == 'optional'
+  - adjusttext ; extra == 'optional'
+  - arcticdb ; extra == 'arcticdb'
+  - ruff ; extra == 'lint'
+  - coverage ; extra == 'pytest'
+  - codecov ; extra == 'pytest'
+  - pytest ; extra == 'pytest'
+  - pytest-cov ; extra == 'pytest'
+  - pytest-dependency ; extra == 'pytest'
+  - pytest-benchmark ; extra == 'pytest'
+  - codacy-coverage ; extra == 'pytest'
+  - pastastore[optional] ; extra == 'docs'
+  - sphinx-rtd-theme ; extra == 'docs'
+  - ipython ; extra == 'docs'
+  - ipykernel ; extra == 'docs'
+  - myst-nb ; extra == 'docs'
+  - pastastore[arcticdb,optional,pytest] ; extra == 'test'
+  - hydropandas[full] ; extra == 'test'
+  - pastastore[docs,lint,test] ; extra == 'dev'
+  requires_python: '>=3.11'
 - pypi: https://files.pythonhosted.org/packages/96/9f/ebdea6ff4aa5a7916c75a2bff0eb6a649e5e667768ba9708455c210078f0/hkvsobekpy-1.5-py2.py3-none-any.whl
   name: hkvsobekpy
   version: '1.5'
@@ -7869,6 +7924,53 @@ packages:
   - pytest ; extra == 'test'
   - testpath ; extra == 'test'
   requires_python: '>=3.8'
+- pypi: https://files.pythonhosted.org/packages/af/3c/6f42409e5d7e4d8e317b18d15086c161720f1446466e1ffb6ef6afe733ab/pastas-2.0.1-py3-none-any.whl
+  name: pastas
+  version: 2.0.1
+  sha256: 97a1e338ac4e8578f17b48281b75f001b08ffbf15748ebd6291a6b47f41a3c27
+  requires_dist:
+  - numpy>=2.0.0,<3.0
+  - matplotlib>=3.9.0,<4.0
+  - pandas>=2.2.0,<4.0
+  - scipy>=1.16.0,<2.0
+  - numba>=0.60.0,<1.0
+  - packaging>=20.0.0
+  - lmfit>=1.3.2 ; extra == 'solvers'
+  - emcee>=3.1.5 ; extra == 'solvers'
+  - tqdm ; extra == 'solvers'
+  - bokeh>=3.6 ; extra == 'interactive'
+  - plotly ; extra == 'interactive'
+  - requests ; extra == 'datasets'
+  - ruff ; extra == 'ruffing'
+  - pastas[ruffing] ; extra == 'formatting'
+  - pastas[ruffing] ; extra == 'linting'
+  - cachetools ; extra == 'caching'
+  - codespell[toml] ; extra == 'codespelling'
+  - mpmath ; extra == 'mpmath'
+  - pastas[caching,datasets,interactive,mpmath,solvers] ; extra == 'full'
+  - pytest>=7 ; extra == 'pytesting'
+  - pytest-cov ; extra == 'pytesting'
+  - pytest-sugar ; extra == 'pytesting'
+  - papermill ; extra == 'pytesting'
+  - pastas[caching,interactive,mpmath,pytesting,solvers] ; extra == 'ci'
+  - jupyter ; extra == 'ci'
+  - coverage ; extra == 'ci'
+  - corner ; extra == 'ci'
+  - pastas[solvers] ; extra == 'rtd'
+  - ipython ; extra == 'rtd'
+  - ipykernel ; extra == 'rtd'
+  - pydata-sphinx-theme ; extra == 'rtd'
+  - sphinx ; extra == 'rtd'
+  - sphinxcontrib-bibtex ; extra == 'rtd'
+  - requests ; extra == 'rtd'
+  - numpydoc ; extra == 'rtd'
+  - sphinx-design ; extra == 'rtd'
+  - myst-nb ; extra == 'rtd'
+  - sphinx-autoapi ; extra == 'rtd'
+  - tox-uv ; extra == 'dev'
+  - pre-commit ; extra == 'dev'
+  - pastas[ci,codespelling,rtd,ruffing] ; extra == 'dev'
+  requires_python: '>=3.11,<3.16'
 - pypi: https://files.pythonhosted.org/packages/b1/dd/ead9d8ea85bf202d90cc513b533f9c363121c7792674f78e0d8a854b63b4/jupyterlab_pygments-0.3.0-py3-none-any.whl
   name: jupyterlab-pygments
   version: 0.3.0
@@ -7997,6 +8099,40 @@ packages:
   - pytest-timeout ; extra == 'test'
   - pytest>=7.0 ; extra == 'test'
   requires_python: '>=3.8'
+- pypi: https://files.pythonhosted.org/packages/d8/0f/4e952fe94c38c4beec323d9d8d5186fd9272cefb10eba5b8af1be7b6adb3/rws_ddlpy-0.11.0-py3-none-any.whl
+  name: rws-ddlpy
+  version: 0.11.0
+  sha256: 40085024c873dd589a3b49b4f7fd112fc0ae86a279c82e56663a0fc2c6e98a0c
+  requires_dist:
+  - numpy>=2.0
+  - pandas>=2.2.2
+  - python-dateutil>=2.8.2
+  - pytz
+  - tqdm
+  - click
+  - requests
+  - bump2version>=0.5.11 ; extra == 'dev'
+  - black ; extra == 'dev'
+  - pytest>=3.8.2 ; extra == 'dev'
+  - pytest-cov ; extra == 'dev'
+  - twine ; extra == 'dev'
+  - build ; extra == 'dev'
+  - flake8>=3.5.0 ; extra == 'dev'
+  - flake8-pyproject ; extra == 'dev'
+  - tox>=3.5.2 ; extra == 'dev'
+  - twine>=1.12.1 ; extra == 'dev'
+  - sphinx>=1.8.1 ; extra == 'docs'
+  - sphinx-mdinclude ; extra == 'docs'
+  - nbsphinx ; extra == 'docs'
+  - pydata-sphinx-theme ; extra == 'docs'
+  - jupyter ; extra == 'examples'
+  - notebook ; extra == 'examples'
+  - matplotlib ; extra == 'examples'
+  - xarray>=2024.7.0 ; extra == 'netcdf'
+  - scipy>=1.13.0 ; extra == 'netcdf'
+  - h5netcdf[h5py]>=1.7.1 ; extra == 'netcdf'
+  - netcdf4>=1.7.5 ; extra == 'netcdf'
+  requires_python: '>=3.9'
 - pypi: https://files.pythonhosted.org/packages/da/42/e921fccf5015463e32a3cf6ee7f980a6ed0f395ceeaa45060b61d86486c2/anyio-4.13.0-py3-none-any.whl
   name: anyio
   version: 4.13.0
@@ -8158,6 +8294,57 @@ packages:
   - pytest>=7.0 ; extra == 'test'
   - rich ; extra == 'test'
   requires_python: '>=3.9'
+- pypi: https://files.pythonhosted.org/packages/ec/68/966f7340097e83e50717981c13d6d6d5e6c9daa1cea562dbe14a6fcdea39/hydropandas-0.20.2-py3-none-any.whl
+  name: hydropandas
+  version: 0.20.2
+  sha256: 4c8c3d9042352d04bf743fb9483358d74096987206d92efafe3e9906caf95207
+  requires_dist:
+  - scipy
+  - pandas
+  - matplotlib
+  - tqdm
+  - requests
+  - geopandas
+  - pyproj
+  - contextily
+  - bokeh
+  - branca
+  - folium
+  - rws-ddlpy
+  - pastastore>=1.10.2
+  - openpyxl
+  - openpyxl ; extra == 'full'
+  - pastastore ; extra == 'full'
+  - flopy ; extra == 'full'
+  - xarray ; extra == 'full'
+  - netcdf4 ; extra == 'full'
+  - lxml ; extra == 'full'
+  - pyarrow ; extra == 'full'
+  - brodata>=0.1.4 ; extra == 'full'
+  - hydropandas[full] ; extra == 'rtd'
+  - imod ; extra == 'rtd'
+  - requests ; extra == 'rtd'
+  - nbconvert ; extra == 'rtd'
+  - ipykernel ; extra == 'rtd'
+  - docutils ; extra == 'rtd'
+  - sphinx-rtd-theme ; extra == 'rtd'
+  - ipython ; extra == 'rtd'
+  - nbsphinx ; extra == 'rtd'
+  - nbsphinx-link ; extra == 'rtd'
+  - ruff ; extra == 'ruffing'
+  - hydropandas[full] ; extra == 'pytesting'
+  - pytest>=7 ; extra == 'pytesting'
+  - pytest-cov ; extra == 'pytesting'
+  - pytest-sugar ; extra == 'pytesting'
+  - hydropandas[pytesting] ; extra == 'nbtesting'
+  - nbformat ; extra == 'nbtesting'
+  - nbconvert ; extra == 'nbtesting'
+  - ipykernel ; extra == 'nbtesting'
+  - coverage ; extra == 'coveraging'
+  - hydropandas[pytesting,ruffing] ; extra == 'dev'
+  - requests ; extra == 'bro'
+  - pytest ; extra == 'bro'
+  requires_python: '>=3.11'
 - pypi: https://files.pythonhosted.org/packages/ed/c9/d7977eaacb9df673210491da99e6a247e93df98c715fc43fd136ce1d3d33/arrow-1.4.0-py3-none-any.whl
   name: arrow
   version: 1.4.0
