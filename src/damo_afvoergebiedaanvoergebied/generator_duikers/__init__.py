@@ -37,7 +37,7 @@ def run_generator_duikers(
     culvert = GeneratorDuikers(path=path)
 
     # convert all existing culverts to overige watergangen
-    culvert.convert_known_duikers_to_waterlines(
+    culvert.convert_known_culverts_to_waterlines(
         max_distance_duikers=3.0, 
         min_line_length=1.0,
         point_tolerance=1e-9,

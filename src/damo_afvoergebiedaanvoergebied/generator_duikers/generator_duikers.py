@@ -107,7 +107,7 @@ class GeneratorDuikers(GeneratorBasis):
     folium_html_path: Path = None
 
 
-    def convert_known_duikers_to_waterlines(
+    def convert_known_culverts_to_waterlines(
         self, 
         max_distance_duikers: float = 3.0, 
         min_line_length: float = 1.0,
