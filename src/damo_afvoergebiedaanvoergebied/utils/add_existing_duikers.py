@@ -797,6 +797,21 @@ def duikers_to_connected_waterlines(
     Convert connected duikers to LineStrings and
     add them to overige_watergang.
     """
+    duiker = duiker.explode(
+        index_parts=False
+    ).reset_index(drop=True)
+    
+    hydroobject = hydroobject.explode(
+        index_parts=False
+    ).reset_index(drop=True)
+
+    overige_watergang = overige_watergang.explode(
+        index_parts=False
+    ).reset_index(drop=True)
+
+    hydroobject.geometry = hydroobject.geometry.force_2d()
+    overige_watergang.geometry = overige_watergang.geometry.force_2d()
+    duiker.geometry = duiker.geometry.force_2d()
 
     # Find duiker connections
     all_matches = find_duiker_connections(
