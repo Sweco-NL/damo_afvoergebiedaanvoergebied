@@ -1305,7 +1305,8 @@ class GeneratorDuikers(GeneratorBasis):
         # Concatenate and fillna
         combined = pd.concat([lines, culvert], ignore_index=True)
         combined["status"] = combined["status"].fillna("unchanged")
-        combined["source"] = combined["source"].fillna("culvert")
+        combined["categorie"] = combined["categorie"].fillna(3)
+        combined["bron_type"] = combined["bron_type"].fillna("duiker")
 
         # Recreate GeoDataFrame
         self.overige_watergang_processed_1 = gpd.GeoDataFrame(
