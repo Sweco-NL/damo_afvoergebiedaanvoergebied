@@ -1,3 +1,4 @@
+import logging
 import geopandas as gpd
 import pandas as pd
 
@@ -109,6 +110,8 @@ def find_duiker_connections(
         distance_col="distance",
     )
 
+    # First keep only the nearest target endpoint per
+    # duiker endpoint.
     endpoint_matches = (
         endpoint_matches
         .sort_values(
@@ -125,16 +128,66 @@ def find_duiker_connections(
         )
         .copy()
     )
-    endpoint_matches["target_layer"] = "overige_watergangen"
-    endpoint_matches["match_type"] = "endpoint_overige_watergang"
 
-    # Find endpoints without an endpoint match
+    endpoint_matches["target_layer"] = (
+        "overige_watergangen"
+    )
+    endpoint_matches["match_type"] = (
+        "endpoint_overige_watergang"
+    )
+
+    # A duiker endpoint must not use the same target
+    # endpoint as the other endpoint of that duiker.
+    #
+    # Keep the shortest connection when both endpoints
+    # selected the same overige-watergang endpoint.
+    endpoint_matches = (
+        endpoint_matches
+        .sort_values(
+            [
+                "duiker_id",
+                "target_line_id",
+                "target_side",
+                "distance",
+                "endpoint_number",
+            ],
+            na_position="last",
+            kind="stable",
+        )
+    )
+
+    duplicate_target_endpoint = (
+        endpoint_matches
+        .duplicated(
+            subset=[
+                "duiker_id",
+                "target_line_id",
+                "target_side",
+            ],
+            keep="first",
+        )
+    )
+
+    rejected_endpoint_ids = set(
+        endpoint_matches.loc[
+            duplicate_target_endpoint,
+            "endpoint_id",
+        ]
+    )
+
+    # Remove the duplicate endpoint matches. These
+    # endpoints will be searched again on the network.
+    endpoint_matches = endpoint_matches.loc[
+        ~duplicate_target_endpoint
+    ].copy()
+
     matched_ids = set(
         endpoint_matches.loc[
             endpoint_matches["distance"].notna(),
             "endpoint_id",
         ]
     )
+
     unmatched_endpoints = duiker_endpoints[
         ~duiker_endpoints["endpoint_id"].isin(
             matched_ids
@@ -179,30 +232,146 @@ def find_duiker_connections(
 
     # Search the remaining endpoints on the network
     if not unmatched_endpoints.empty:
-        network_matches = gpd.sjoin_nearest(
-            unmatched_endpoints,
-            network_lines[
-                [
-                    "network_id",
-                    "target_layer",
-                    "target_line_id",
-                    "geometry",
-                ]
-            ],
-            how="left",
-            max_distance=max_distance_duiker,
-            distance_col="distance",
-        )
+        network_match_records = []
 
-        network_matches = network_matches.sort_values(
-            ["endpoint_id", "distance", "index_right"],
-            na_position="last",
-        ).drop_duplicates(
-            subset="endpoint_id",
-            keep="first",
-        ).copy()
-        network_matches["target_side"] = None
-        network_matches["match_type"] = "projectie_op_lijn"
+        logging.info('start')
+
+        for endpoint in unmatched_endpoints.itertuples(
+            index=False
+        ):
+            endpoint_geometry = endpoint.geometry
+
+            # Find overige-watergang lines already used by
+            # the other endpoint of this duiker.
+            used_other_line_ids = set(
+                endpoint_matches.loc[
+                    (
+                        endpoint_matches["duiker_id"]
+                        == endpoint.duiker_id
+                    )
+                    & endpoint_matches[
+                        "target_layer"
+                    ].eq("overige_watergangen"),
+                    "target_line_id",
+                ]
+            )
+
+            candidate_network_lines = network_lines[
+                ~(
+                    network_lines["target_layer"].eq(
+                        "overige_watergangen"
+                    )
+                    & network_lines[
+                        "target_line_id"
+                    ].isin(used_other_line_ids)
+                )
+            ].copy()
+
+            if candidate_network_lines.empty:
+                network_match_records.append(
+                    {
+                        "endpoint_id": endpoint.endpoint_id,
+                        "duiker_id": endpoint.duiker_id,
+                        "endpoint_number": (
+                            endpoint.endpoint_number
+                        ),
+                        "target_layer": None,
+                        "target_line_id": None,
+                        "target_side": None,
+                        "distance": None,
+                        "geometry": endpoint_geometry,
+                        "match_type": (
+                            "projectie_op_lijn"
+                        ),
+                    }
+                )
+                continue
+
+            endpoint_gdf = gpd.GeoDataFrame(
+                [
+                    {
+                        "endpoint_id": endpoint.endpoint_id,
+                        "duiker_id": endpoint.duiker_id,
+                        "endpoint_number": (
+                            endpoint.endpoint_number
+                        ),
+                        "geometry": endpoint_geometry,
+                    }
+                ],
+                geometry="geometry",
+                crs=duiker_endpoints.crs,
+            )
+
+            candidate_match = gpd.sjoin_nearest(
+                endpoint_gdf,
+                candidate_network_lines[
+                    [
+                        "network_id",
+                        "target_layer",
+                        "target_line_id",
+                        "geometry",
+                    ]
+                ],
+                how="left",
+                max_distance=max_distance_duiker,
+                distance_col="distance",
+            )
+
+            candidate_match = (
+                candidate_match
+                .sort_values(
+                    [
+                        "distance",
+                        "index_right",
+                    ],
+                    na_position="last",
+                )
+                .drop_duplicates(
+                    subset="endpoint_id",
+                    keep="first",
+                )
+            )
+
+            if candidate_match.empty:
+                continue
+
+            candidate = candidate_match.iloc[0]
+
+            network_match_records.append(
+                {
+                    "endpoint_id": candidate[
+                        "endpoint_id"
+                    ],
+                    "duiker_id": candidate[
+                        "duiker_id"
+                    ],
+                    "endpoint_number": candidate[
+                        "endpoint_number"
+                    ],
+                    "target_layer": candidate[
+                        "target_layer"
+                    ],
+                    "target_line_id": candidate[
+                        "target_line_id"
+                    ],
+                    "target_side": None,
+                    "distance": candidate[
+                        "distance"
+                    ],
+                    "geometry": candidate[
+                        "geometry"
+                    ],
+                    "match_type": "projectie_op_lijn",
+                }
+            )
+
+        network_matches = gpd.GeoDataFrame(
+            network_match_records,
+            geometry="geometry",
+            crs=duiker_endpoints.crs,
+        )
+        logging.info('end')
+
     else:
         network_matches = gpd.GeoDataFrame(
             columns=[
@@ -334,6 +503,53 @@ def calculate_target_geometries(
     """
     Calculate exact connection points and split points.
     """
+
+    all_matches = all_matches.copy()
+
+    # A duiker is valid only when both endpoints are connected
+    # and at least one endpoint connects to an
+    # overige_watergang.
+    connected_matches = all_matches[
+        all_matches["connected"].fillna(False)
+    ]
+
+    connection_summary = (
+        connected_matches
+        .groupby("duiker_id")
+        .agg(
+            connected_endpoint_count=(
+                "endpoint_number",
+                "nunique",
+            ),
+            has_other_watergang=(
+                "target_layer",
+                lambda values: values.eq(
+                    "overige_watergangen"
+                ).any(),
+            ),
+        )
+    )
+
+    valid_duiker_ids = connection_summary.index[
+        (
+            connection_summary[
+                "connected_endpoint_count"
+            ].eq(2)
+        )
+        & (
+            connection_summary[
+                "has_other_watergang"
+            ]
+        )
+    ]
+
+    # Invalidate all matches belonging to duikers that do
+    # not satisfy the connection requirements.
+    all_matches.loc[
+        ~all_matches["duiker_id"].isin(valid_duiker_ids),
+        "connected",
+    ] = False
+
     other_lookup = other_lines.geometry.to_dict()
     hydro_lookup = hydro_lines.geometry.to_dict()
 
@@ -368,13 +584,30 @@ def calculate_target_geometries(
                 )
 
         else:
-
-            target_point = target_line.interpolate(
-                target_line.project(
-                    match.geometry
-                )
+            projected_distance = target_line.project(
+                match.geometry
             )
 
+            # If the projected point is within the minimum
+            # line length of either endpoint, snap it to
+            # that endpoint instead of creating a very short
+            # split part.
+            if projected_distance <= min_line_length:
+                target_point = Point(
+                    target_line.coords[0]
+                )
+
+            elif projected_distance >= (
+                target_line.length - min_line_length
+            ):
+                target_point = Point(
+                    target_line.coords[-1]
+                )
+
+            else:
+                target_point = target_line.interpolate(
+                    projected_distance
+                )
         target_geometries.append(target_point)
 
         line_points = split_points[
@@ -391,8 +624,6 @@ def calculate_target_geometries(
         ):
             line_points.append(target_point)
 
-    all_matches = all_matches.copy()
-
     all_matches["target_geometry"] = target_geometries
 
     return all_matches, split_points
@@ -404,20 +635,61 @@ def create_extended_duikers(
     point_tolerance: float = 1e-9,
 ):
     """
-    Create extended duikers only when at least one
-    endpoint is connected.
+    Create extended duikers only when both endpoints
+    are connected.
+
+    Duikers with zero or one connected endpoint are
+    returned separately as duikers_niet_verbonden.
     """
     extended_records = []
+    not_connected_records = []
 
     for duiker_id, original_line in zip(
         duiker_lines.index,
         duiker_lines.geometry,
     ):
-        matches = all_matches[all_matches["duiker_id"] == duiker_id]
-        connected_matches = matches[matches["connected"]]
+        matches = all_matches[
+            all_matches["duiker_id"] == duiker_id
+        ]
 
-        # Do not add unconnected duikers
-        if connected_matches.empty:
+        # Both endpoints must be connected.
+        connected_matches = matches[
+            matches["connected"]
+        ]
+
+        connected_endpoint_numbers = set(
+            connected_matches["endpoint_number"]
+        )
+
+        has_both_connected_endpoints = (
+            connected_endpoint_numbers == {0, 1}
+        )
+
+        has_other_watergang_connection = (
+            connected_matches["target_layer"]
+            .eq("overige_watergangen")
+            .any()
+        )
+
+        if (
+            not has_both_connected_endpoints
+            or not has_other_watergang_connection
+        ):
+            # Add to duikers_niet_verbonden
+            attributes = (
+                duiker_lines
+                .loc[duiker_id]
+                .drop(labels="geometry")
+                .to_dict()
+            )
+
+            attributes["geometry"] = original_line
+            attributes["bron_type"] = (
+                "duikers_niet_verbonden"
+            )
+            attributes["bron_line_id"] = duiker_id
+
+            not_connected_records.append(attributes)
             continue
 
         new_coordinates = list(original_line.coords)
@@ -428,29 +700,41 @@ def create_extended_duikers(
             if target_point is None:
                 continue
 
-            target_coordinate = tuple(target_point.coords)[0]
+            target_coordinate = tuple(
+                target_point.coords
+            )[0]
 
             if match.endpoint_number == 0:
                 if target_point.distance(
                     Point(original_line.coords[0])
                 ) > point_tolerance:
-                    new_coordinates.insert(0, target_coordinate)
+                    new_coordinates.insert(
+                        0,
+                        target_coordinate,
+                    )
 
             elif match.endpoint_number == 1:
-
                 if target_point.distance(
                     Point(original_line.coords[-1])
                 ) > point_tolerance:
-                    new_coordinates.append(target_coordinate)
+                    new_coordinates.append(
+                        target_coordinate
+                    )
 
         # Remove consecutive duplicate points
-        cleaned_coordinates = [new_coordinates[0]]
+        cleaned_coordinates = [
+            new_coordinates[0]
+        ]
 
         for coordinate in new_coordinates[1:]:
-            if Point(cleaned_coordinates[-1]).distance(
-                Point(coordinate)
-            ) > point_tolerance:
-                cleaned_coordinates.append(coordinate)
+            if Point(
+                cleaned_coordinates[-1]
+            ).distance(Point(coordinate)) > (
+                point_tolerance
+            ):
+                cleaned_coordinates.append(
+                    coordinate
+                )
 
         geometry = LineString(cleaned_coordinates)
 
@@ -467,10 +751,21 @@ def create_extended_duikers(
 
         extended_records.append(attributes)
 
-    return gpd.GeoDataFrame(
+    extended_duikers = gpd.GeoDataFrame(
         extended_records,
         geometry="geometry",
         crs=duiker_lines.crs,
+    )
+
+    duikers_niet_verbonden = gpd.GeoDataFrame(
+        not_connected_records,
+        geometry="geometry",
+        crs=duiker_lines.crs,
+    )
+
+    return (
+        extended_duikers,
+        duikers_niet_verbonden,
     )
 
 
@@ -764,7 +1059,7 @@ def split_output_lines(
     }
 
     hydro_split_points = add_line_endpoints_to_hydro_split_points(
-        source_lines=split_other_lines,
+        source_lines=extended_duiker_lines,
         hydro_lines=hydro_lines,
         split_points=hydro_split_points,
         max_distance_duiker=max_distance_duiker
@@ -833,12 +1128,15 @@ def duikers_to_connected_waterlines(
     )
 
     # Create connected and extended duikers
-    extended_duiker_lines = create_extended_duikers(
+    (
+        extended_duiker_lines,
+        duikers_niet_verbonden,
+    ) = create_extended_duikers(
         all_matches=all_matches,
         duiker_lines=duiker,
         point_tolerance=point_tolerance,
     )
-
+    
     # Split output layers
     split_hydro_lines, split_other_lines = split_output_lines(
         hydro_lines=hydroobject,
@@ -873,5 +1171,9 @@ def duikers_to_connected_waterlines(
     # Make codes unique after splitting
     split_other_lines = make_codes_unique(split_other_lines)
     split_hydro_lines = make_codes_unique(split_hydro_lines)
-    return split_hydro_lines, split_other_lines, extended_duiker_lines
-
+    return (
+        split_hydro_lines,
+        split_other_lines,
+        extended_duiker_lines,
+        duikers_niet_verbonden,
+    )

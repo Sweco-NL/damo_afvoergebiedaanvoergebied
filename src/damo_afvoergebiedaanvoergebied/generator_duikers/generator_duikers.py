@@ -121,7 +121,7 @@ class GeneratorDuikers(GeneratorBasis):
             duikers_to_convert = self.duiker[
                 self.duiker[filter_categorie_column].isin(filter_categorie_duikers)
             ].copy()
-        hydroobject, overige_watergang, duiker_watergang = (
+        hydroobject, overige_watergang, duiker_watergang, duikers_niet_verbonden = (
             duikers_to_connected_waterlines(
                 hydroobject=self.hydroobject,
                 overige_watergang=self.overige_watergang,
@@ -136,18 +136,16 @@ class GeneratorDuikers(GeneratorBasis):
         self.hydroobject = hydroobject.copy()
 
         # overige watergangen
-        self.overige_watergang_processed_0 = pd.concat(
+        self.overige_watergang_preprocessed = pd.concat(
             [
                 overige_watergang,
                 duiker_watergang
             ]
         )
-        self.overige_watergang = self.overige_watergang_processed_0.copy()
+        self.overige_watergang = self.overige_watergang_preprocessed.copy()
 
         # duikers niet gevonden
-        self.duiker_niet_verbonden = duikers_to_convert[
-            ~duikers_to_convert["code"].isin(duiker_watergang["code"])
-        ].copy()
+        self.duiker_niet_verbonden = duikers_niet_verbonden
 
         if self.write_results:
             logging.info(
@@ -155,7 +153,7 @@ class GeneratorDuikers(GeneratorBasis):
             )
             self.export_results_to_gpkg_or_nc(list_layers=[
                 "hydroobject_processed_0",
-                "overige_watergang_processed_0",
+                "overige_watergang_preprocessed",
                 "duiker_niet_verbonden",
             ])
 
@@ -1322,63 +1320,6 @@ class GeneratorDuikers(GeneratorBasis):
                 list_layers=["overige_watergang_processed_1"]
             )
 
-        return self.overige_watergang_processed_1
-
-
-    def combine_culvert_with_line(self):
-        """Culverts are combined with the one of the waterlines they are connected to, to form a single linestring. After this funtion the 'check_culverts_direction' function be run again.
-
-        Returns
-        -------
-        self.overige_watergang_processed_1: gpd.GeoDataFrame
-            Geodataframe containing processed overige_watergang where the waterline is combined with culverts
-        """
-        culvert = self.potential_culverts_5.copy()
-        culvert_dict = (
-            culvert.groupby("dangling_code")["geometry"].apply(list).to_dict()
-        )
-        lines = self.overige_watergang_processed_0.copy()
-
-        def get_base_code(code):
-            return code.split("-")[0]
-
-        # Create base code column for merging
-        lines["base_code"] = lines["code"].apply(get_base_code)
-
-        # Define the combine_lines function
-        def combine_lines(line, culvert_dict):
-            base_code = line["base_code"]
-            line_geom = line["geometry"]
-
-            if base_code in culvert_dict:
-                for culv in culvert_dict[base_code]:
-                    if (
-                        culv.coords[-1] == line_geom.coords[0]
-                    ):  # Culvert end to line start
-                        line_geom = LineString(
-                            list(culv.coords) + list(line_geom.coords)
-                        )
-                    elif (
-                        culv.coords[0] == line_geom.coords[-1]
-                    ):  # Line end to culvert start
-                        line_geom = LineString(
-                            list(line_geom.coords) + list(culv.coords)
-                        )
-
-            return line_geom
-
-        lines["geometry"] = lines.apply(
-            lambda line: combine_lines(line, culvert_dict), axis=1
-        )
-
-        logging.info("     - culverts combined with watergangen")
-
-        self.overige_watergang_processed_1 = lines.copy()
-
-        if self.write_results:
-            self.export_results_to_gpkg_or_nc(list_layers=[
-                "overige_watergang_processed_1",
-            ])
         return self.overige_watergang_processed_1
 
 
