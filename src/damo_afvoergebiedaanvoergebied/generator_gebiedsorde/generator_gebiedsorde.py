@@ -34,7 +34,7 @@ class GeneratorGebiedsOrde(GeneratorBasis):
 
     hydroobject: gpd.GeoDataFrame = None
     hydroobject_processed_1: gpd.GeoDataFrame = None
-    hydroobject_processed_1: gpd.GeoDataFrame = None
+    hydroobject_processed_2: gpd.GeoDataFrame = None
 
     generate_new_outflow_nodes: bool = False
     snapping_distance: float = 0.05
@@ -750,14 +750,14 @@ class GeneratorGebiedsOrde(GeneratorBasis):
                 axis=1,
             )
 
-        self.hydroobject_processed_1 = self.edges_hydro.copy()
+        self.hydroobject_processed_2 = self.edges_hydro.copy()
         if self.write_results:
             self.export_results_to_gpkg_or_nc(list_layers=[
-                "hydroobject_processed_1",
+                "hydroobject_processed_2",
                 "edges_hydro",
                 "nodes_hydro",
             ])
-        return self.hydroobject_processed_1
+        return self.hydroobject_processed_2
 
 
     def generate_order_no_order_code_for_other_waterlines(self):
@@ -786,7 +786,6 @@ class GeneratorGebiedsOrde(GeneratorBasis):
             return None, None
         
         logging.info(f"     - coupling overige watergangen to outflow_nodes_hydro")
-
         outflow_nodes_overig = self.outflow_nodes_overig[
             ["nodeID", "geometry"]
         ].sjoin(

@@ -600,9 +600,15 @@ def select_downstream_upstream_edges_angle(nodes, min_difference_angle: float = 
             x["selected_downstream_edge"] = selected_downstream_edge
 
         if x["no_downstream_edges"] == 1:
-            x["selected_downstream_edge"] = downstream_edges[0]
+            try:
+                x["selected_downstream_edge"] = downstream_edges[0]
+            except:
+                print(x)
         if x["no_upstream_edges"] == 1:
-            x["selected_upstream_edge"] = upstream_edges[0]
+            try:
+                x["selected_upstream_edge"] = upstream_edges[0]
+            except:
+                print(x)
 
         return x
 

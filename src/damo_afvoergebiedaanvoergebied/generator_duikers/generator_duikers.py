@@ -24,7 +24,7 @@ from ..utils.general_functions import (
     line_to_vertices,
     split_waterways_by_endpoints,
 )
-from ..utils.add_existing_duikers import duikers_to_connected_waterlines
+from .add_existing_duikers import duikers_to_connected_waterlines
 
 def _format_duration(duration_seconds: float) -> str:
     minutes, seconds = divmod(int(duration_seconds), 60)
@@ -121,7 +121,8 @@ class GeneratorDuikers(GeneratorBasis):
             duikers_to_convert = self.duiker[
                 self.duiker[filter_categorie_column].isin(filter_categorie_duikers)
             ].copy()
-        hydroobject, overige_watergang, duiker_watergang, duikers_niet_verbonden = (
+
+        hydroobject, overige_watergang, duiker_watergang, duiker_niet_verbonden = (
             duikers_to_connected_waterlines(
                 hydroobject=self.hydroobject,
                 overige_watergang=self.overige_watergang,
@@ -137,15 +138,12 @@ class GeneratorDuikers(GeneratorBasis):
 
         # overige watergangen
         self.overige_watergang_preprocessed = pd.concat(
-            [
-                overige_watergang,
-                duiker_watergang
-            ]
+            [overige_watergang, duiker_watergang]
         )
         self.overige_watergang = self.overige_watergang_preprocessed.copy()
 
         # duikers niet gevonden
-        self.duiker_niet_verbonden = duikers_niet_verbonden
+        self.duiker_niet_verbonden = duiker_niet_verbonden.copy()
 
         if self.write_results:
             logging.info(
@@ -1152,7 +1150,7 @@ class GeneratorDuikers(GeneratorBasis):
 
 
     def splits_hydroobject_by_endpoints_of_culverts_and_combine(self):
-        """Splits hydroobjects and overige_watergangt the location where culverts are connected. 
+        """Splits hydroobjects and overige_watergang the location where culverts are connected. 
         This is done to create a complete and connected network.
         The function also generates the outflow point of the overige_watergang in hydroobjects.
 
@@ -1167,113 +1165,59 @@ class GeneratorDuikers(GeneratorBasis):
            """
         step_start = time.perf_counter()
         
-        potential = self.potential_culverts_4
+        culverts = self.potential_culverts_4.copy()
 
         # Create the common mask once
-        other_mask = potential["line_type"].eq("other")
-
-        other_culverts_hydro = potential.loc[
-            other_mask
-            & potential["source"].eq("hydroobject")
+        other_culverts_hydro = culverts.loc[
+            culverts["line_type"].eq("other") & 
+            culverts["source"].eq("hydroobject")
         ].copy()
-
-        other_culverts_other = potential.loc[
-            other_mask
-            & potential["source"].eq("overige_watergang")
+        other_culverts_other = culverts.loc[
+            culverts["line_type"].eq("other") & 
+            culverts["source"].eq("overige_watergang")
         ].copy()
-
-        logging.info(
-            "     - selected %d hydroobject culverts and %d overige-watergang culverts "
-            "in %.2f seconds",
-            len(other_culverts_hydro),
-            len(other_culverts_other),
-            time.perf_counter() - step_start,
-        )
 
         # These calls are probably the main bottleneck
         step_start = time.perf_counter()
-
         self.hydroobject_processed_1 = split_waterways_by_endpoints(
             self.hydroobject,
             other_culverts_hydro,
         )
-
         logging.info(
             "     - hydroobject gesplit in %.2f seconds",
             time.perf_counter() - step_start,
         )
 
         step_start = time.perf_counter()
-
         self.overige_watergang_processed_0 = split_waterways_by_endpoints(
             self.overige_watergang,
             other_culverts_other,
         )
-
         logging.info(
             "     - overige watergangen gesplit in %.2f seconds",
             time.perf_counter() - step_start,
         )
 
-        if self.write_results:
-            step_start = time.perf_counter()
+        # Select hydroobject-connected culverts.
+        culverts_hydro = culverts.loc[
+            culverts["source"].eq("hydroobject")
+        ].copy()
 
+        self.outflow_nodes_overig = culverts_hydro[
+            ["unique_id", "dangling_code", "geometry"]
+        ].copy()
+        self.outflow_nodes_overig["geometry"] = [
+            Point(geometry.coords[-1])
+            for geometry in self.outflow_nodes_overig["geometry"]
+        ]
+
+        if self.write_results:
             self.export_results_to_gpkg_or_nc(
                 list_layers=[
                     "hydroobject_processed_1",
                     "overige_watergang_processed_0",
+                    "outflow_nodes_overig"
                 ]
-            )
-
-            logging.info(
-                "     - split results written in %.2f seconds",
-                time.perf_counter() - step_start,
-            )
-
-        # Select hydroobject-connected culverts.
-        # .copy() is important because a new column is created below.
-        culverts_hydro = potential.loc[
-            potential["source"].eq("hydroobject")
-        ].copy()
-
-        # Keep only valid LineStrings
-        valid_lines = (
-            culverts_hydro.geometry.notna()
-            & culverts_hydro.geometry.geom_type.eq("LineString")
-        )
-
-        culverts_hydro = culverts_hydro.loc[valid_lines].copy()
-
-        # A list comprehension is generally faster than apply(axis=1)
-        endpoint_geometries = [
-            Point(geometry.coords[-1])
-            for geometry in culverts_hydro.geometry
-        ]
-
-        # Build the GeoDataFrame directly; no temporary 'end_point' column
-        self.outflow_nodes_overig = gpd.GeoDataFrame(
-            culverts_hydro[
-                ["unique_id", "dangling_code"]
-            ].copy(),
-            geometry=endpoint_geometries,
-            crs=culverts_hydro.crs,
-        )
-
-        logging.info(
-            "     - created %d outflow nodes",
-            len(self.outflow_nodes_overig),
-        )
-
-        if self.write_results:
-            step_start = time.perf_counter()
-
-            self.export_results_to_gpkg_or_nc(
-                list_layers=["outflow_nodes_overig"]
-            )
-
-            logging.info(
-                "     - outflow nodes written in %.2f seconds",
-                time.perf_counter() - step_start,
             )
 
         return (

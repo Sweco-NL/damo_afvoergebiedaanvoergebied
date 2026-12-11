@@ -10,6 +10,7 @@ from shapely.geometry import (
     MultiPoint,
 )
 from shapely.ops import split, linemerge, nearest_points, substring
+import math
 import numpy as np
 from typing import TypeVar
 import time
@@ -376,6 +377,7 @@ def split_waterways_by_endpoints(hydroobjects, relevant_culverts):
         )
 
     return result
+
 
 # Function to check if line endpoints need to be flipped
 def check_and_flip(line, start_points, end_points):
@@ -980,3 +982,159 @@ def thiessen_clipped_line_buffers(
         result.geometry.notna()
         & ~result.geometry.is_empty
     ].reset_index(drop=True)
+
+
+def project_points_and_split_lines(
+    lines_gdf,
+    points_gdf,
+    point_line_index_col="line_id",
+    tolerance=1e-9
+):
+    """
+    Project points onto their associated lines and split the lines.
+
+    The value in points_gdf[point_line_index_col] must match the index
+    of the corresponding line in lines_gdf.
+
+    Parameters
+    ----------
+    lines_gdf : geopandas.GeoDataFrame
+        GeoDataFrame containing LineString geometries. Its index identifies
+        each line.
+
+    points_gdf : geopandas.GeoDataFrame
+        GeoDataFrame containing Point geometries and a column referring to
+        the index of the associated line.
+
+    point_line_index_col : str
+        Column in points_gdf containing the index of the associated line.
+
+    tolerance : float
+        Tolerance for duplicate split locations.
+
+    Returns
+    -------
+    projected_points_gdf : geopandas.GeoDataFrame
+        Points projected onto their associated lines.
+
+    split_lines_gdf : geopandas.GeoDataFrame
+        Lines split at the projected point locations.
+    """
+
+    lines = lines_gdf.copy()
+    points = points_gdf.copy()
+
+    # Validate point references
+    valid_line_indices = set(lines.index)
+    point_line_indices = set(points[point_line_index_col])
+
+    missing_indices = point_line_indices - valid_line_indices
+
+    if missing_indices:
+        raise ValueError(
+            "Some points refer to line indices that do not exist in "
+            f"lines_gdf: {missing_indices}"
+        )
+
+    projected_point_records = []
+    split_line_records = []
+
+    # Process each line using its index
+    for line_index, line_row in lines.iterrows():
+        line = line_row.geometry
+        if line.is_empty:
+            continue
+
+        # Points associated with this line
+        line_points = points[
+            points[point_line_index_col] == line_index
+        ]
+        split_distances = []
+
+        # Project points onto the line
+        for point_index, point_row in line_points.iterrows():
+            point = point_row.geometry
+            distance_along_line = line.project(point)
+            projected_point = line.interpolate(distance_along_line)
+
+            # Preserve point attributes
+            record = point_row.drop(labels=points.geometry.name).to_dict()
+
+            record["source_index"] = point_index
+            record["line_index"] = line_index
+            record["distance_along_line"] = distance_along_line
+            record["geometry"] = projected_point
+            projected_point_records.append(record)
+
+            # Do not split at the line endpoints
+            if (
+                distance_along_line > tolerance
+                and distance_along_line < line.length - tolerance
+            ):
+                split_distances.append(distance_along_line)
+
+        # Sort and remove duplicate split locations
+        split_distances = sorted(split_distances)
+        unique_distances = []
+
+        for distance in split_distances:
+            if not unique_distances:
+                unique_distances.append(distance)
+            elif not math.isclose(
+                distance,
+                unique_distances[-1],
+                rel_tol=0,
+                abs_tol=tolerance
+            ):
+                unique_distances.append(distance)
+
+        # Distances at which the line is divided
+        break_distances = (
+            [0.0] +
+            unique_distances +
+            [line.length]
+        )
+
+        # Preserve original line attributes
+        line_attributes = (
+            line_row
+            .drop(labels=lines.geometry.name)
+            .to_dict()
+        )
+
+        # Create line segments
+        for segment_id, (start_distance, end_distance) in enumerate(
+            zip(break_distances[:-1], break_distances[1:])
+        ):
+            segment = substring(
+                line,
+                start_distance,
+                end_distance,
+                normalized=False
+            )
+
+            if segment.is_empty or segment.length <= tolerance:
+                continue
+
+            record = line_attributes.copy()
+            record["line_index"] = line_index
+            record["segment_id"] = segment_id
+            record["start_distance"] = start_distance
+            record["end_distance"] = end_distance
+            record["geometry"] = segment
+
+            split_line_records.append(record)
+
+    projected_points_gdf = gpd.GeoDataFrame(
+        projected_point_records,
+        geometry="geometry",
+        crs=lines.crs
+    )
+    split_lines_gdf = gpd.GeoDataFrame(
+        data=split_line_records,
+        geometry="geometry",
+        crs=lines.crs
+    )
+
+    return projected_points_gdf, split_lines_gdf
+
