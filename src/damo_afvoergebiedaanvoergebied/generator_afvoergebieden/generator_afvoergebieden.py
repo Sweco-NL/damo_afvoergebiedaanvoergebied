@@ -209,7 +209,7 @@ class GeneratorAfvoergebieden(GeneratorBasis):
             rws_water = self.rws_water.rename({
                 "rws_code": "code",
             })
-            rws_water["edge_id"] = len(self.alle_watergangen_0) + rws_water.reset_index(drop=True).index
+            rws_water["edge_id"] = len(self.alle_watergangen_0) + rws_water.reset_index(drop=True).index + 1
             rws_water["color_id"] = np.random.shuffle(np.arange(len(rws_water)))
             self.alle_wateren = pd.concat([
                 rws_water,
@@ -248,7 +248,7 @@ class GeneratorAfvoergebieden(GeneratorBasis):
                     "alle_watergangen_0", 
                     "alle_watergangen_0_buffer", 
                     "alle_wateren", 
-                    "topo_processed"
+                    # "topo_processed"
                 ]
             )
         return self.topo_processed

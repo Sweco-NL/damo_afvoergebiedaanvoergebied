@@ -277,7 +277,7 @@ class GeneratorSpecifiekeAfvoer(GeneratorBasis):
             )
 
         self.edges_hydro = self.edges[self.edges["source"] == "hydroobject"]
-        self.edges_overig = self.edges[self.edges["source"] == "overige_watergang"]
+        self.edges_overig = self.edges[self.edges["source"] != "hydroobject"]
 
         self.export_results_to_gpkg_or_nc(list_layers=[
             "edges",
@@ -310,7 +310,7 @@ class GeneratorSpecifiekeAfvoer(GeneratorBasis):
         self.edges.loc[wateraanvoer_edges.index, "total_specifieke_afvoer"] = 0.0
 
         self.edges_hydro = self.edges[self.edges["source"] == "hydroobject"]
-        self.edges_overig = self.edges[self.edges["source"] == "overige_watergang"]
+        self.edges_overig = self.edges[self.edges["source"] != "hydroobject"]
 
         self.export_results_to_gpkg_or_nc(list_layers=[
             "edges",
@@ -350,7 +350,7 @@ class GeneratorSpecifiekeAfvoer(GeneratorBasis):
         self.nodes = nodes.copy()
         
         self.edges_hydro = self.edges[self.edges["source"] == "hydroobject"]
-        self.edges_overig = self.edges[self.edges["source"] == "overige_watergang"]
+        self.edges_overig = self.edges[self.edges["source"] != "hydroobject"]
 
         if self.write_results:
             self.export_results_to_gpkg_or_nc(list_layers=[

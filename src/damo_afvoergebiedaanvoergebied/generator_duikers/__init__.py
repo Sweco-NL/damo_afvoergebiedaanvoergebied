@@ -55,7 +55,7 @@ def run_generator_duikers(
 
     # generate all potential culverts with max lenght = 40
     step_start_time = time.perf_counter()
-    culvert.find_potential_culvert_locations()
+    culvert.find_new_culvert_locations()
     logging.info(
         f"   x Found potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -63,7 +63,7 @@ def run_generator_duikers(
     
     # check intersections culvert with objects and first filter
     step_start_time = time.perf_counter()
-    culvert.check_intersections_potential_culverts()
+    culvert.check_intersections_new_culverts()
     logging.info(
         f"   x Checked intersections potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -71,7 +71,7 @@ def run_generator_duikers(
     
     # assing scores to potential culverts
     step_start_time = time.perf_counter()
-    culvert.assign_scores_to_potential_culverts()
+    culvert.assign_scores_to_new_culverts()
     logging.info(
         f"   x Assigned scores to potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -79,7 +79,7 @@ def run_generator_duikers(
     
     # Calculate lengths and angles
     step_start_time = time.perf_counter()
-    culvert.calculate_length_and_angles_potential_culverts_2a()
+    culvert.calculate_length_and_angles_new_culverts()
     logging.info(
         "   x Calculated lengths and angles in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -87,7 +87,7 @@ def run_generator_duikers(
 
     # Filter by length and score group
     step_start_time = time.perf_counter()
-    culvert.filter_potential_culverts_2b()
+    culvert.filter_new_culverts()
     logging.info(
         "   x Filtered potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -95,7 +95,7 @@ def run_generator_duikers(
 
     # Select the best score within the remaining groups
     step_start_time = time.perf_counter()
-    culvert.select_best_potential_culverts_2c()
+    culvert.select_best_new_culverts()
     logging.info(
         "   x Selected best potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -103,7 +103,7 @@ def run_generator_duikers(
 
     # post processing culverts
     step_start_time = time.perf_counter()
-    culvert.post_process_potential_culverts()
+    culvert.post_process_new_culverts()
     logging.info(
         f"   x Post processed potential culverts in "
         f"{_format_duration(time.perf_counter() - step_start_time)}"

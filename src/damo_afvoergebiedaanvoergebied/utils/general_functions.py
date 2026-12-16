@@ -865,15 +865,12 @@ def thiessen_clipped_line_buffers(
     # Necessary at shared endpoints and overlapping line vertices.
     # The first ID encountered owns an identical coordinate.
     # -----------------------------------------------------------------
-
     coordinates = shapely.get_coordinates(samples.geometry.array)
-
     _, unique_indices = np.unique(
         coordinates,
         axis=0,
         return_index=True,
     )
-
     samples = (
         samples
         .iloc[np.sort(unique_indices)]
@@ -887,9 +884,7 @@ def thiessen_clipped_line_buffers(
     if aoi is not None:
         if aoi.crs != lines.crs:
             aoi = aoi.to_crs(lines.crs)
-
         clip_geometry = aoi.geometry.union_all()
-
     else:
         # Create a sufficiently large polygon around the full dataset.
         minx, miny, maxx, maxy = lines.total_bounds
@@ -905,15 +900,12 @@ def thiessen_clipped_line_buffers(
     # -----------------------------------------------------------------
     # 5. Create Thiessen / Voronoi polygons
     # -----------------------------------------------------------------
-
     sites = shapely.multipoints(samples.geometry.array)
-
     voronoi = shapely.voronoi_polygons(
         sites,
         extend_to=clip_geometry,
         ordered=True,  # Requires Shapely >= 2.1
     )
-
     thiessen_cells = gpd.GeoDataFrame(
         {
             id_column: samples[id_column].to_numpy(),
@@ -922,13 +914,16 @@ def thiessen_clipped_line_buffers(
         geometry="geometry",
         crs=lines.crs,
     )
-
+    
+    thiessen_cells.geometry = thiessen_cells.geometry.make_valid()
+    thiessen_cells = thiessen_cells.explode()
+    clip_geometry = shapely.make_valid(clip_geometry)
+    
     # Limit Voronoi cells to AOI / extent
     thiessen_cells["geometry"] = shapely.intersection(
         thiessen_cells.geometry.array,
         clip_geometry,
     )
-
     thiessen_cells = thiessen_cells[
         thiessen_cells.geometry.notna()
         & ~thiessen_cells.geometry.is_empty
@@ -943,9 +938,7 @@ def thiessen_clipped_line_buffers(
     # -----------------------------------------------------------------
     # 6. Buffer the dissolved lines
     # -----------------------------------------------------------------
-
     buffers = line_groups[[id_column]].copy()
-
     buffers["geometry"] = shapely.buffer(
         line_groups.geometry.array,
         distance=buffer_distance,

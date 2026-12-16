@@ -8,7 +8,10 @@ import logging
 
 
 def create_graph_from_edges(
-    edges: gpd.GeoDataFrame, directed=True, integer_labels=True
+    edges: gpd.GeoDataFrame, 
+    directed=True, 
+    integer_labels=True,
+    length_column="geometry_len"
 ):
     if edges.empty:
         raise ValueError("GeoDataFrame 'edges' is empty.")
@@ -17,7 +20,7 @@ def create_graph_from_edges(
         approach="primal",
         directed=directed,
         integer_labels=integer_labels,
-        length="geometry_len",
+        length=length_column,
     )
     nodes, edges = momepy.nx_to_gdf(G)
     nodes = nodes.drop_duplicates("geometry")

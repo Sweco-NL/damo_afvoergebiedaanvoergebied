@@ -206,11 +206,11 @@ def generate_folium_map(
         )
 
     for i in range(5,0,-1):
-        if is_attribute_not_none(generator, f"potential_culverts_{i}"):
+        if is_attribute_not_none(generator, f"duiker_nieuw_{i}"):
             logging.info(f'     - other waterways - potential culverts ({i})')
             add_lines_to_map(
                 m=m,
-                lines_gdf=getattr(generator, f"potential_culverts_{i}")[["geometry"]],
+                lines_gdf=getattr(generator, f"duiker_nieuw_{i}")[["geometry"]],
                 layer_name=f"C-Watergangen - Gevonden Duikers ({i})",
                 line_color="red",
                 control=True,

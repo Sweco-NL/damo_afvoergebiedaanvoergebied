@@ -361,7 +361,10 @@ class GeneratorBasis(BaseModel):
             self.hydroobject = make_unique_codes(self.hydroobject)
 
         hydroobject = self.hydroobject[["code"]].astype("string")
-        hydroobject["source"] = "hydroobject"
+        if "source" not in hydroobject.columns:
+            hydroobject["source"] = "hydroobject"
+        else:
+            hydroobject["source"] = hydroobject["source"].fillna("hydroobject")
 
         if self.overige_watergang is None:
             logging.info("   x no overige_watergang, hydroobject has unique codes")
@@ -374,23 +377,24 @@ class GeneratorBasis(BaseModel):
             self.overige_watergang = make_unique_codes(self.overige_watergang)
 
         overige_watergang = self.overige_watergang[["code"]].astype("string")
-        overige_watergang["source"] = "overige_watergang"
+        if "source" not in overige_watergang.columns:
+            overige_watergang["source"] = "overige_watergang"
+        else:
+            overige_watergang["source"] = overige_watergang["source"].fillna("overige_watergang")
         
         combined = pd.concat([
             hydroobject.astype("string"),
             overige_watergang.astype("string")
         ])
         if combined["code"].duplicated().sum() > 0:
-            duplicated_codes = combined.loc[combined["code"].duplicated(), "code"].unique()
-            logging.info(f"     - hydroobject and overige_watergang have overlapping codes: {duplicated_codes}")
+            duplicated_codes = list(combined.loc[combined["code"].duplicated(), "code"].unique())
+            logging.info(f"     - hydroobject and overige_watergang have overlapping codes: {', '.join(duplicated_codes)}")
             combined = make_unique_codes(combined)
-            self.hydroobject["source"] = None
-            self.overige_watergang["source"] = None
             self.hydroobject[["code", "source"]] = combined[combined["source"] == "hydroobject"][["code", "source"]].copy()
             self.overige_watergang[["code", "source"]] = combined[combined["source"] == "overige_watergang"][["code", "source"]].copy()
 
         duplicated_codes = combined.loc[combined["code"].duplicated(), "code"].unique()
-        logging.info(f"     - hydroobject and overige_watergang have overlapping codes: {duplicated_codes}")
+        logging.info(f"     - hydroobject and overige_watergang have overlapping codes: {', '.join(duplicated_codes)}")
 
         logging.info("   x hydroobject and overige_watergang have unique codes")
 
@@ -411,13 +415,19 @@ class GeneratorBasis(BaseModel):
 
         logging.info(f"     - add source type and unique edge_ids to edges")
         if self.edges_hydro is not None:
-            self.edges_hydro["source"] = "hydroobject"
-            self.edges_hydro["edge_id"] = self.edges_hydro.reset_index().index
+            if "source" in self.edges_hydro.columns:
+                self.edges_hydro["source"] = self.edges_hydro["source"].fillna("hydroobject")
+            else:
+                self.edges_hydro["source"] = "hydroobject"
+            self.edges_hydro["edge_id"] = self.edges_hydro.reset_index().index + 1
             if self.edges_overig is None:
                 edges = self.edges_hydro.copy()
             else:
-                self.edges_overig["edge_id"] = self.edges_overig.reset_index().index + len(self.edges_hydro)
-                self.edges_overig["source"] = "overige_watergang"
+                self.edges_overig["edge_id"] = self.edges_overig.reset_index().index + 1 + len(self.edges_hydro)
+                if "source" in self.edges_overig.columns:
+                    self.edges_overig["source"] = self.edges_overig["source"].fillna("edges_overig")
+                else:
+                    self.edges_overig["source"] = "edges_overig"
                 edges = pd.concat([
                     self.edges_hydro,
                     self.edges_overig
@@ -432,14 +442,20 @@ class GeneratorBasis(BaseModel):
                     gdf = gdf_processed.copy()
                 if gdf is None:
                     continue
-                gdf["source"] = line_type
+                if "source" in gdf.columns:
+                    gdf["source"] = gdf["source"].fillna(line_type)
+                else:
+                    gdf["source"] = line_type
                 if edges is None:
                     edges = gdf.copy()
                 else:
                     edges = pd.concat([edges, gdf.explode()])
 
-        for abbr, line_type in zip(["hydro", "overig"], ["hydroobject", "overige_watergang"]):
-            edges_abbr = edges[edges["source"] == line_type]
+        for abbr, line_types in zip(
+            ["hydro", "overig"], 
+            [["hydroobject"], ["overige_watergang", "duiker", "duiker_nieuw"]]
+        ):
+            edges_abbr = edges[edges["source"].isin(line_types)]
             if edges_abbr.empty:
                 setattr(self, f"edges_{abbr}", None)
             else:

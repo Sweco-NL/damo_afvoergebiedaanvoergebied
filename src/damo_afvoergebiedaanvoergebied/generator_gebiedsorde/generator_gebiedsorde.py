@@ -445,7 +445,10 @@ class GeneratorGebiedsOrde(GeneratorBasis):
         ).drop_duplicates(subset=["node_end", "edge_code"], keep="first")
 
         self.edges_hydro = pd.concat([edges_hydro_all_orders, edges_hydro_left]).reset_index(drop=True)
-        self.edges_hydro["source"] = "hydroobject"
+        if "source" in self.edges_hydro.columns:
+            self.edges_hydro["source"] = self.edges_hydro["source"].fillna("hydroobject")
+        else:
+            self.edges_hydro["source"] = "hydroobject"
         self.nodes_hydro = pd.concat([nodes_all_orders, nodes_left]).reset_index(drop=True)
         
         self.outflow_edges_hydro = outflow_edges_hydro_orders.copy()
@@ -877,7 +880,7 @@ class GeneratorGebiedsOrde(GeneratorBasis):
             self.edges_overig = self.overige_watergang_processed_2.copy()
         else:
             self.edges_overig = gpd.GeoDataFrame()
-        
+
         if self.edges_overig is not None:
             edges_overig = self.edges_overig.merge(
                 self.outflow_nodes_overig[
@@ -904,7 +907,10 @@ class GeneratorGebiedsOrde(GeneratorBasis):
                 + edges_overig["order_code_no"].astype(str).str.zfill(4)
             )
             self.edges_overig = edges_overig.copy()
-            self.edges_overig["source"] = "overige_watergang"
+            if "source" in self.edges_hydro.columns:
+                self.edges_overig["source"] = self.edges_overig["source"].fillna("overige_watergang")
+            else:
+                self.edges_overig["source"] = "overige_watergang"
             logging.info(f"     - overige watergangen with order code: {len(self.edges_overig)}")
 
         self.edges = pd.concat([

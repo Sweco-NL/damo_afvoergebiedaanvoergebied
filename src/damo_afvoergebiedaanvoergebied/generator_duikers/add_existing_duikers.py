@@ -656,10 +656,8 @@ def create_extended_duikers(
             )
 
             attributes["geometry"] = original_line
-            attributes["bron_type"] = (
-                "duikers_niet_verbonden"
-            )
-            attributes["bron_line_id"] = duiker_id
+            attributes["source"] = "duikers_niet_verbonden"
+            attributes["source_line_id"] = duiker_id
 
             not_connected_records.append(attributes)
             continue
@@ -716,10 +714,10 @@ def create_extended_duikers(
             .drop(labels="geometry")
             .to_dict()
         )
-        attributes["code"] = attributes["code"] + "_line"
+        attributes["code"] = attributes["code"]
         attributes["geometry"] = geometry
-        attributes["bron_type"] = "duiker"
-        attributes["bron_line_id"] = duiker_id
+        attributes["source"] = "duiker"
+        attributes["source_line_id"] = duiker_id
 
         extended_records.append(attributes)
 
@@ -870,10 +868,10 @@ def split_output_lines(
         point_line_index_col="line_id",
         tolerance=1e-9,
     )
-    return split_hydro_lines, split_other_lines
+    return split_hydro_lines, split_other_lines, hydro_split_points
 
 
-def duikers_to_connected_waterlines(
+def connect_existing_duiker_to_waterline(
     hydroobject: gpd.GeoDataFrame,
     overige_watergang: gpd.GeoDataFrame,
     duiker: gpd.GeoDataFrame,
@@ -901,9 +899,9 @@ def duikers_to_connected_waterlines(
     overige_watergang.geometry = overige_watergang.geometry.force_2d()
     duiker.geometry = duiker.geometry.force_2d()
 
-    if "bron_type" in overige_watergang.columns:
+    if "source" in overige_watergang.columns:
         overige_watergang = overige_watergang[
-            overige_watergang["bron_type"]=="overige_watergang"
+            overige_watergang["source"]=="overige_watergang"
         ]
 
     # Find duiker connections
@@ -937,13 +935,15 @@ def duikers_to_connected_waterlines(
     # Split output layers
     # split_hydro_lines = hydroobject.copy()
     # split_other_lines = overige_watergang.copy()
-    split_hydro_lines, split_other_lines = split_output_lines(
-        hydro_lines=hydroobject,
-        other_lines=overige_watergang,
-        split_points=split_points,
-        extended_duiker_lines=extended_duiker_lines,
-        max_distance_duiker=max_distance_duiker,
-        min_line_length=min_line_length,
+    split_hydro_lines, split_other_lines, outflow_nodes_overig = (
+        split_output_lines(
+            hydro_lines=hydroobject,
+            other_lines=overige_watergang,
+            split_points=split_points,
+            extended_duiker_lines=extended_duiker_lines,
+            max_distance_duiker=max_distance_duiker,
+            min_line_length=min_line_length,
+        )
     )
 
     # Remove temporary columns
@@ -955,7 +955,7 @@ def duikers_to_connected_waterlines(
         "is_connectie",
         "connectie_type",
         "is_duiker_extension",
-        "bron_line_id",
+        "source_line_id",
         "deelnummer",
     ]
     split_hydro_lines = split_hydro_lines.drop(
@@ -975,4 +975,5 @@ def duikers_to_connected_waterlines(
         split_other_lines,
         extended_duiker_lines,
         duiker_niet_verbonden,
+        outflow_nodes_overig
     )

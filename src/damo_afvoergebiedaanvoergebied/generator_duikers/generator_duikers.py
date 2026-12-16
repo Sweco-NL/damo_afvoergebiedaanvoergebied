@@ -24,7 +24,7 @@ from ..utils.general_functions import (
     line_to_vertices,
     split_waterways_by_endpoints,
 )
-from .add_existing_duikers import duikers_to_connected_waterlines
+from .add_existing_duikers import connect_existing_duiker_to_waterline
 
 def _format_duration(duration_seconds: float) -> str:
     minutes, seconds = divmod(int(duration_seconds), 60)
@@ -72,18 +72,20 @@ class GeneratorDuikers(GeneratorBasis):
     duplicates: gpd.GeoDataFrame = None
 
     # potential culverts
-    potential_culverts_0: gpd.GeoDataFrame = None           # alle binnen 40m
-    potential_culverts_1: gpd.GeoDataFrame = None           # filter kruizingen
-    potential_culverts_2: gpd.GeoDataFrame = None           # scores
-    potential_culverts_2a: gpd.GeoDataFrame = None          # fictieve lengtes
-    potential_culverts_2b: gpd.GeoDataFrame = None          # filter op score en lengte
-    potential_culverts_3: gpd.GeoDataFrame = None           # eerste resultaat
-    potential_culverts_pre_filter: gpd.GeoDataFrame = None  # eerste resultaat
-    potential_culverts_4: gpd.GeoDataFrame = None           # resultaat met nabewerking
-    potential_culverts_5: gpd.GeoDataFrame = None           # resultaat met flips
+    duiker_nieuw_0: gpd.GeoDataFrame = None           # alle binnen 40m
+    duiker_nieuw_1: gpd.GeoDataFrame = None           # filter kruizingen
+    duiker_nieuw_2: gpd.GeoDataFrame = None           # scores
+    duiker_nieuw_2a: gpd.GeoDataFrame = None          # fictieve lengtes
+    duiker_nieuw_pre_filter: gpd.GeoDataFrame = None  # eerste resultaat
+    duiker_nieuw_2b: gpd.GeoDataFrame = None          # filter op score en lengte
+    duiker_nieuw_3: gpd.GeoDataFrame = None           # eerste resultaat
+    duiker_nieuw_4: gpd.GeoDataFrame = None           # resultaat met nabewerking
+    duiker_nieuw: gpd.GeoDataFrame = None             # resultaat met flips
 
     # duiker niet verbonden
     duiker_niet_verbonden: gpd.GeoDataFrame = None
+    duiker_niet_nodig: gpd.GeoDataFrame = None
+    duiker_watergang: gpd.GeoDataFrame = None
 
     # hydroobject including splits by existing culverts
     hydroobject_processed_0: gpd.GeoDataFrame = None
@@ -102,6 +104,7 @@ class GeneratorDuikers(GeneratorBasis):
 
     # outflow points from overige watergangen to hydroobject
     outflow_nodes_overig: gpd.GeoDataFrame = None
+    outflow_nodes_overig_nieuw: gpd.GeoDataFrame = None
 
     folium_map: folium.Map = None
     folium_html_path: Path = None
@@ -122,21 +125,25 @@ class GeneratorDuikers(GeneratorBasis):
                 self.duiker[filter_categorie_column].isin(filter_categorie_duikers)
             ].copy()
 
-        hydroobject, overige_watergang, duiker_watergang, duiker_niet_verbonden = (
-            duikers_to_connected_waterlines(
-                hydroobject=self.hydroobject,
-                overige_watergang=self.overige_watergang,
-                duiker=duikers_to_convert,
-                max_distance_duiker=max_distance_duikers,
-                min_line_length=min_line_length,
-                point_tolerance=point_tolerance,
+        hydroobject, overige_watergang, duiker_watergang, \
+            duiker_niet_verbonden, outflow_nodes_overig = (
+                connect_existing_duiker_to_waterline(
+                    hydroobject=self.hydroobject,
+                    overige_watergang=self.overige_watergang,
+                    duiker=duikers_to_convert,
+                    max_distance_duiker=max_distance_duikers,
+                    min_line_length=min_line_length,
+                    point_tolerance=point_tolerance,
+                )
             )
-        )
         # hydroobject
         self.hydroobject_processed_0 = hydroobject.copy()
         self.hydroobject = hydroobject.copy()
 
         # overige watergangen
+        self.outflow_nodes_overig = outflow_nodes_overig.copy()
+        self.duiker_watergang = duiker_watergang.copy()
+
         self.overige_watergang_preprocessed = pd.concat(
             [overige_watergang, duiker_watergang]
         )
@@ -153,6 +160,7 @@ class GeneratorDuikers(GeneratorBasis):
                 "hydroobject_processed_0",
                 "overige_watergang_preprocessed",
                 "duiker_niet_verbonden",
+                "duiker_watergang"
             ])
 
 
@@ -240,7 +248,7 @@ class GeneratorDuikers(GeneratorBasis):
         return self.water_line_pnts, self.duplicates
 
 
-    def find_potential_culvert_locations(
+    def find_new_culvert_locations(
         self,
         water_line_pnts: gpd.GeoDataFrame = None,
         max_culvert_length: float = 40.0,
@@ -264,7 +272,7 @@ class GeneratorDuikers(GeneratorBasis):
 
         Returns
         -------
-        potential_culverts_0: gpd.GeoDataFrame
+        duiker_nieuw_0: gpd.GeoDataFrame
             Locations potential culverts (between different water_lines)
         """
         # check read_results and write_results
@@ -292,11 +300,11 @@ class GeneratorDuikers(GeneratorBasis):
             self.water_line_pnts = water_line_pnts
 
         # check if potential culverts already exists and should be read
-        if self.read_results and self.potential_culverts_0 is not None:
+        if self.read_results and self.duiker_nieuw_0 is not None:
             logging.info(
-                f"   x {len(self.potential_culverts_0)} potential culverts already generated"
+                f"   x {len(self.duiker_nieuw_0)} potential culverts already generated"
             )
-            return self.potential_culverts_0
+            return self.duiker_nieuw_0
 
         logging.info("   x find potential culvert locations")
 
@@ -351,35 +359,35 @@ class GeneratorDuikers(GeneratorBasis):
         )
 
         # create potential culverts (linestrings)
-        potential_culverts_0 = end_pnts.copy()
-        potential_culverts_0.dropna(subset=["dangling_id"], inplace=True)
-        potential_culverts_0["geometry"] = potential_culverts_0.apply(
+        duiker_nieuw_0 = end_pnts.copy()
+        duiker_nieuw_0.dropna(subset=["dangling_id"], inplace=True)
+        duiker_nieuw_0["geometry"] = duiker_nieuw_0.apply(
             lambda x: LineString([x["geometry2"], x["geometry"]]), axis=1
         )
-        self.potential_culverts_0 = potential_culverts_0.drop(columns="geometry2")
+        self.duiker_nieuw_0 = duiker_nieuw_0.drop(columns="geometry2")
 
         if self.write_results:
             logging.info(
-                f"     - potential_culverts_0 not saved to save space"
+                f"     - duiker_nieuw_0 not saved to save space"
             )
             # self.export_results_to_gpkg_or_nc(list_layers=[
-            #     "potential_culverts_0",
+            #     "duiker_nieuw_0",
             # ])
 
         logging.info(
-            f"     - {len(self.potential_culverts_0)} potential culverts generated"
+            f"     - {len(self.duiker_nieuw_0)} potential culverts generated"
         )
-        return self.potential_culverts_0
+        return self.duiker_nieuw_0
 
 
-    def check_intersections_potential_culverts(self, read_results=None) -> gpd.GeoDataFrame:
+    def check_intersections_new_culverts(self, read_results=None) -> gpd.GeoDataFrame:
         """Check intersections of culverts with other objects like roads, etc"""
 
         if isinstance(read_results, bool):
             self.read_results = read_results
-        if self.read_results and self.potential_culverts_1 is not None:
-            logging.info(f"   x {len(self.potential_culverts_1)} potential culverts already generated")
-            return self.potential_culverts_1
+        if self.read_results and self.duiker_nieuw_1 is not None:
+            logging.info(f"   x {len(self.duiker_nieuw_1)} potential culverts already generated")
+            return self.duiker_nieuw_1
 
         crossing_objects = [
             "hydroobject",
@@ -392,7 +400,7 @@ class GeneratorDuikers(GeneratorBasis):
         ]
 
         # Work directly on the original culverts
-        culverts = self.potential_culverts_0.copy()
+        culverts = self.duiker_nieuw_0.copy()
 
         logging.info("   x check intersections culverts with objects")
         for crossing_object in crossing_objects:
@@ -461,19 +469,19 @@ class GeneratorDuikers(GeneratorBasis):
         logging.info(f"     - {len(culverts)} potential culverts remaining")
 
         # Avoid unnecessary file writes if not needed
-        self.potential_culverts_1 = culverts.copy()
+        self.duiker_nieuw_1 = culverts.copy()
         if self.write_results:
             logging.info(
-                f"     - potential_culverts_1 not saved to save space"
+                f"     - duiker_nieuw_1 not saved to save space"
             )
             # self.export_results_to_gpkg_or_nc(list_layers=[
-            #     "potential_culverts_1",
+            #     "duiker_nieuw_1",
             # ])
             
-        return self.potential_culverts_1
+        return self.duiker_nieuw_1
 
 
-    def assign_scores_to_potential_culverts(
+    def assign_scores_to_new_culverts(
         self, read_results=None
     ) -> gpd.GeoDataFrame:
         """Assign scores to all potential culverts based on the connected vertice
@@ -484,13 +492,13 @@ class GeneratorDuikers(GeneratorBasis):
         """
         if isinstance(read_results, bool):
             self.read_results = read_results
-        if self.read_results and self.potential_culverts_2 is not None:
+        if self.read_results and self.duiker_nieuw_2 is not None:
             logging.info(
-                f"   x {len(self.potential_culverts_2)} potential culverts already generated"
+                f"   x {len(self.duiker_nieuw_2)} potential culverts already generated"
             )
-            return self.potential_culverts_2
+            return self.duiker_nieuw_2
 
-        culverts = self.potential_culverts_1.copy()
+        culverts = self.duiker_nieuw_1.copy()
         
         logging.info("   x assigning scores to potential culverts")
         # 1e voorkeur
@@ -643,21 +651,21 @@ class GeneratorDuikers(GeneratorBasis):
         culverts = culverts[culverts["score"].notna()]
 
         # Set copy and save data
-        self.potential_culverts_2 = culverts.copy()
+        self.duiker_nieuw_2 = culverts.copy()
         if self.write_results:
             logging.info(
-                f"     - potential_culverts_2 not saved to save space"
+                f"     - duiker_nieuw_2 not saved to save space"
             )
             # self.export_results_to_gpkg_or_nc(list_layers=[
-            #     "potential_culverts_2",
+            #     "duiker_nieuw_2",
             # ])
         logging.info(
-            f"     - {len(self.potential_culverts_2)} potential culverts remaining"
+            f"     - {len(self.duiker_nieuw_2)} potential culverts remaining"
         )
-        return self.potential_culverts_2
+        return self.duiker_nieuw_2
 
 
-    def calculate_length_and_angles_potential_culverts_2a(
+    def calculate_length_and_angles_new_culverts(
         self,
         factor_angle_on_length=2,
     ):
@@ -665,19 +673,19 @@ class GeneratorDuikers(GeneratorBasis):
 
         Input
         -----
-        self.potential_culverts_2
+        self.duiker_nieuw_2
 
         Output
         ------
-        self.potential_culverts_2a
+        self.duiker_nieuw_2a
         """
         step_start_time = time.perf_counter()
 
-        culverts = self.potential_culverts_2.copy()
+        culverts = self.duiker_nieuw_2.copy()
 
         if culverts.empty:
-            self.potential_culverts_2a = culverts.copy()
-            return self.potential_culverts_2a
+            self.duiker_nieuw_2a = culverts.copy()
+            return self.duiker_nieuw_2a
 
         culverts["length"] = culverts.geometry.length
 
@@ -780,32 +788,32 @@ class GeneratorDuikers(GeneratorBasis):
             culverts["length"] * angle_factor
         )
 
-        self.potential_culverts_2a = culverts.copy()
+        self.duiker_nieuw_2a = culverts.copy()
 
         logging.info(
             "   x Calculated angles and fictive lengths in "
             f"{_format_duration(time.perf_counter() - step_start_time)}"
         )
 
-        return self.potential_culverts_2a
+        return self.duiker_nieuw_2a
 
 
-    def filter_potential_culverts_2b(self):
+    def filter_new_culverts(self):
         """Filter potential culverts by length and score groups.
 
         Input
         -----
-        self.potential_culverts_2a
+        self.duiker_nieuw_2a
 
         Output
         ------
-        self.potential_culverts_2b
+        self.duiker_nieuw_2b
         """
         step_start_time = time.perf_counter()
 
-        culverts = self.potential_culverts_2a.copy()
+        culverts = self.duiker_nieuw_2a.copy()
 
-        def _log_score_counts(self, label, culverts):
+        def _log_score_counts(label, culverts):
             """Log the number of culverts per score."""
 
             if culverts.empty or "score" not in culverts.columns:
@@ -823,24 +831,24 @@ class GeneratorDuikers(GeneratorBasis):
                 f"{label}: score counts = {score_counts}"
             )
 
-        _log_score_counts(self, "2a input", culverts)
+        _log_score_counts("     - step 2a input", culverts)
 
-        self.potential_culverts_pre_filter = culverts.copy()
+        self.duiker_nieuw_pre_filter = culverts.copy()
 
         if culverts.empty:
-            self.potential_culverts_2b = culverts.copy()
-            return self.potential_culverts_2b
+            self.duiker_nieuw_2b = culverts.copy()
+            return self.duiker_nieuw_2b
 
         # Remove candidates exceeding the maximum fictive length.
         culverts = culverts.loc[
             culverts["fictive_length"] <= self.max_culvert_length
         ].copy()
 
-        _log_score_counts(self, "After max length filter", culverts)
+        _log_score_counts("     - After max length filter", culverts)
 
         if culverts.empty:
-            self.potential_culverts_2b = culverts.copy()
-            return self.potential_culverts_2b
+            self.duiker_nieuw_2b = culverts.copy()
+            return self.duiker_nieuw_2b
 
         # Keep the shortest complete row per dangling_id and score.
         culverts = (
@@ -860,7 +868,7 @@ class GeneratorDuikers(GeneratorBasis):
             .copy()
         )
 
-        _log_score_counts(self, "After duplicate removal", culverts)
+        _log_score_counts("     - After removal duplicates", culverts)
 
         # Scores 1-4: group 1
         # Scores 5-8: group 2
@@ -876,7 +884,7 @@ class GeneratorDuikers(GeneratorBasis):
             .groupby("dangling_id")["score_group"]
             .transform("min")
         )
-        _log_score_counts(self, "After score-group filter", culverts)
+        _log_score_counts("     - After score-group filter", culverts)
 
         culverts = culverts.loc[
             culverts["score_group"] == best_score_group
@@ -900,10 +908,8 @@ class GeneratorDuikers(GeneratorBasis):
             ~remove_high_score
         ].copy()
 
-        _log_score_counts(self, "After dangling-code filter", culverts)
-
-        self.potential_culverts_2b = culverts
-
+        _log_score_counts("     - After dangling-code filter", culverts)
+        self.duiker_nieuw_2b = culverts.copy()
         logging.info(
             "   x Filtered potential culverts in "
             f"{_format_duration(time.perf_counter() - step_start_time)}"
@@ -912,10 +918,18 @@ class GeneratorDuikers(GeneratorBasis):
             f"     - {len(culverts)} potential culverts remaining"
         )
 
-        return self.potential_culverts_2b
+        if self.write_results:
+            self.export_results_to_gpkg_or_nc(
+                list_layers=[
+                    "duiker_nieuw_2a",
+                    "duiker_nieuw_2b"
+                ]
+            )
+
+        return self.duiker_nieuw_2b
 
 
-    def select_best_potential_culverts_2c(
+    def select_best_new_culverts(
         self,
         offset_1_2=0.75,
         offset_12_34=0.6,
@@ -925,19 +939,19 @@ class GeneratorDuikers(GeneratorBasis):
 
         Input
         -----
-        self.potential_culverts_2b
+        self.duiker_nieuw_2b
 
         Output
         ------
-        self.potential_culverts_3
+        self.duiker_nieuw_3
         """
         step_start_time = time.perf_counter()
 
-        culverts = self.potential_culverts_2b.copy()
+        culverts = self.duiker_nieuw_2b.copy()
 
         if culverts.empty:
-            self.potential_culverts_3 = culverts.copy()
-            return self.potential_culverts_3
+            self.duiker_nieuw_3 = culverts.copy()
+            return self.duiker_nieuw_3
 
         def select_best_score(lengths_by_score):
             for base_score in (1, 5, 9, 13):
@@ -1037,11 +1051,11 @@ class GeneratorDuikers(GeneratorBasis):
             culverts["selected_score"] == culverts["score"]
         ].copy()
 
-        self.potential_culverts_3 = culverts
+        self.duiker_nieuw_3 = culverts
 
         if self.write_results:
             self.export_results_to_gpkg_or_nc(
-                list_layers=["potential_culverts_3"]
+                list_layers=["duiker_nieuw_3"]
             )
 
         logging.info(
@@ -1052,18 +1066,19 @@ class GeneratorDuikers(GeneratorBasis):
             f"     - {len(culverts)} potential culverts remaining"
         )
 
-        return self.potential_culverts_3
+        return self.duiker_nieuw_3
 
 
-    def post_process_potential_culverts(self):
-        """Postprocess culverts. removing double culverts, or culverts going to one point from the same waterline. 
+    def post_process_new_culverts(self):
+        """Postprocess culverts. 
+        removing double culverts, or culverts going to one point from the same waterline. 
 
         Returns
         -------
-        self.potential_culverts_4: gpd.GeoDataFrame
+        self.duiker_nieuw_4: gpd.GeoDataFrame
             Geodataframe with culverts after postprocessing 
         """
-        culverts = self.potential_culverts_3.copy()
+        culverts = self.duiker_nieuw_3.copy()
 
         # Check for already connected watergangen and remove potential connections
         # Check and create a dictionary for duplicate groups with non-empty code lists
@@ -1104,7 +1119,6 @@ class GeneratorDuikers(GeneratorBasis):
                 forbidden_pairs.add(
                     frozenset((code_a, code_b))
                 )
-
         culverts["code_pair"] = [
             frozenset((dangling_code, code))
             for dangling_code, code in zip(
@@ -1112,11 +1126,9 @@ class GeneratorDuikers(GeneratorBasis):
                 culverts["code"],
             )
         ]
-
         culverts = culverts.loc[
             ~culverts["code_pair"].isin(forbidden_pairs)
         ].copy()
-
         culverts = culverts.drop(columns="code_pair")
 
         # check if overige watergang already has another connection and choose shortest:
@@ -1125,9 +1137,8 @@ class GeneratorDuikers(GeneratorBasis):
             [
                 "dangling_code", 
                 "selected_score", 
-                "code", 
                 "fictive_length"
-            ], ascending=[True, True, True, True]
+            ], ascending=[True, True, True]
         )
         duplicate_culverts = duplicate_culverts[
             duplicate_culverts.duplicated(subset=["dangling_code"], keep=False)
@@ -1138,15 +1149,22 @@ class GeneratorDuikers(GeneratorBasis):
         logging.info(f"   - found {len(duplicate_culverts)} duplicate_culverts to drop")
         culverts = culverts[~culverts.index.isin(duplicate_culverts_to_drop.index)]
 
-        self.potential_culverts_4 = culverts.copy()
+        # create unique code
+        codes = culverts["code"].astype("string") + "_duiker"
+        volgnummer = codes.groupby(codes, dropna=True).cumcount() + 1
+        culverts["code"] = codes.where(
+            volgnummer.eq(1),
+            codes + "_" + volgnummer.astype("string")
+        )
+        self.duiker_nieuw_4 = culverts.copy()
         logging.info(
-            f"     - {len(self.potential_culverts_4)} potential culverts remaining"
+            f"     - {len(self.duiker_nieuw_4)} potential culverts remaining"
         )
         if self.write_results:
             self.export_results_to_gpkg_or_nc(list_layers=[
-                "potential_culverts_4",
+                "duiker_nieuw_4",
             ])
-        return self.potential_culverts_4
+        return self.duiker_nieuw_4
 
 
     def splits_hydroobject_by_endpoints_of_culverts_and_combine(self):
@@ -1165,7 +1183,7 @@ class GeneratorDuikers(GeneratorBasis):
            """
         step_start = time.perf_counter()
         
-        culverts = self.potential_culverts_4.copy()
+        culverts = self.duiker_nieuw_4.copy()
 
         # Create the common mask once
         other_culverts_hydro = culverts.loc[
@@ -1203,19 +1221,32 @@ class GeneratorDuikers(GeneratorBasis):
             culverts["source"].eq("hydroobject")
         ].copy()
 
-        self.outflow_nodes_overig = culverts_hydro[
+        self.outflow_nodes_overig_nieuw = culverts_hydro[
             ["unique_id", "dangling_code", "geometry"]
         ].copy()
-        self.outflow_nodes_overig["geometry"] = [
+        self.outflow_nodes_overig_nieuw["geometry"] = [
             Point(geometry.coords[-1])
-            for geometry in self.outflow_nodes_overig["geometry"]
+            for geometry in self.outflow_nodes_overig_nieuw["geometry"]
         ]
+        self.outflow_nodes_overig["unique_id"] = (
+            self.outflow_nodes_overig.index + 
+            len(self.outflow_nodes_overig_nieuw)
+        )
+        self.outflow_nodes_overig = pd.concat([
+            self.outflow_nodes_overig_nieuw,
+            self.outflow_nodes_overig
+        ])
+        self.outflow_nodes_overig["unique_id"] = (
+            self.outflow_nodes_overig["unique_id"].astype(int)
+        )
+        self.outflow_nodes_overig = self.outflow_nodes_overig.drop_duplicates(subset="geometry")
 
         if self.write_results:
             self.export_results_to_gpkg_or_nc(
                 list_layers=[
                     "hydroobject_processed_1",
                     "overige_watergang_processed_0",
+                    "outflow_nodes_overig_nieuw",
                     "outflow_nodes_overig"
                 ]
             )
@@ -1231,7 +1262,7 @@ class GeneratorDuikers(GeneratorBasis):
         """Add culverts as separate objects to overige_watergang_processed_0."""
 
         lines = self.overige_watergang_processed_0.copy()
-        culvert = self.potential_culverts_4.copy()
+        culvert = self.duiker_nieuw_4.copy()
 
         # Keep only valid line geometries
         culvert = culvert.loc[
@@ -1240,7 +1271,7 @@ class GeneratorDuikers(GeneratorBasis):
         ].copy()
 
         # Set required attributes
-        culvert["code"] = culvert["dangling_code"].astype(str) + "_culvert"
+        # culvert["code"] = culvert["dangling_code"].astype(str) + "_duiker"
         culvert = culvert.rename(columns={"length": "geometry_len"})
         culvert = culvert[["code", "geometry_len", "geometry"]]
 
@@ -1248,7 +1279,7 @@ class GeneratorDuikers(GeneratorBasis):
         combined = pd.concat([lines, culvert], ignore_index=True)
         combined["status"] = combined["status"].fillna("unchanged")
         combined["categorie"] = combined["categorie"].fillna(3)
-        combined["bron_type"] = combined["bron_type"].fillna("duiker")
+        combined["source"] = combined["source"].fillna("duiker_nieuw")
 
         # Recreate GeoDataFrame
         self.overige_watergang_processed_1 = gpd.GeoDataFrame(
@@ -1256,7 +1287,6 @@ class GeneratorDuikers(GeneratorBasis):
             geometry="geometry",
             crs=lines.crs,
         )
-
         logging.info("     - culverts added to watergangen as separate objects")
 
         if self.write_results:
@@ -1291,11 +1321,22 @@ class GeneratorDuikers(GeneratorBasis):
         logging.info(f"   x redirect 'overige watergangen' based on shortest path")
         # create networkx graph
         logging.info(f"     - create sub networks")
+        self.overige_watergang_processed_1["geometry_len_factor"] = (
+            self.overige_watergang_processed_1.apply(
+                lambda x: x["geometry_len"] * (1 + int(x["source"] == "overige_watergang")),
+                axis=1
+            )
+        )
+
         nodes, edges, _ = create_graph_from_edges(
-            self.overige_watergang_processed_1, directed=True
+            self.overige_watergang_processed_1, 
+            directed=True,
+            length_column="geometry_len_factor"
         )
         _, _, G = create_graph_from_edges(
-            self.overige_watergang_processed_1, directed=False
+            self.overige_watergang_processed_1, 
+            directed=False,
+            length_column="geometry_len_factor"
         )
 
         # get outflow points and add nodes information
@@ -1316,7 +1357,9 @@ class GeneratorDuikers(GeneratorBasis):
             # get shortest path including length from all nodes to outflow points
             logging.info(f"     - find shortest path")
             len_outflow_nodes_hydro, matrix = nx.multi_source_dijkstra(
-                G, [int(n) for n in outflow_nodes_hydro["nodeID"].values], weight="geometry_len"
+                G, 
+                [int(n) for n in outflow_nodes_hydro["nodeID"].values], 
+                weight="geometry_len"
             )
             node_to_outflow_nodes_hydro = pd.DataFrame(
                 {
@@ -1385,17 +1428,67 @@ class GeneratorDuikers(GeneratorBasis):
             edges["outflow_start_dist"] = edges["outflow_start_dist"].fillna(99999.9)
             edges = edges.apply(lambda x: select_shortest_direction(x), axis=1)
 
-            # clean edges by removing unconnected edges and reversing direction if required
+            # clean edges by removing unconnected edges and 
+            # reverse direction if required with all columns
             edges_cleaned = edges[edges["outflow_nodes_hydro"] != -999]
             edges_cleaned.loc[edges_cleaned["reversed_direction"], "geometry"] = (
                 edges_cleaned.loc[edges_cleaned["reversed_direction"], "geometry"].reverse()
             )
+            edges_cleaned.loc[
+                edges_cleaned["reversed_direction"], 
+                [
+                    "node_start", "outflow_start", "outflow_start_dist", 
+                    "node_end", "outflow_end", "outflow_end_dist"
+                ]
+            ] = edges_cleaned.loc[
+                edges_cleaned["reversed_direction"], 
+                [
+                    "node_end", "outflow_end", "outflow_end_dist",
+                    "node_start", "outflow_start", "outflow_start_dist"
+                ]
+            ].to_numpy()
 
             self.overige_watergang_processed_2_nodes = overige_watergang_nodes.copy()
             self.overige_watergang_processed_2 = edges_cleaned.copy()
 
+            # check if duikers are necessary, if not: remove them
+            # 1. get all end_nodes from overige_watergang
+            node_start_ids = self.overige_watergang_processed_2[
+                self.overige_watergang_processed_2["source"] == "overige_watergang"
+            ].node_start.copy()
+            # 2. remove duiker_nieuw if node_end overige_watergang is node_end/node_start
+            duiker_niet_nodig = self.overige_watergang_processed_2.loc[
+                (self.overige_watergang_processed_2["source"] == "duiker_nieuw") &
+                (self.overige_watergang_processed_2["node_end"].isin(node_start_ids)) &
+                (self.overige_watergang_processed_2["node_start"].isin(node_start_ids)) &
+                (self.overige_watergang_processed_2["geometry_len"]>10.0)
+            ].copy()
+            self.overige_watergang_processed_2 = self.overige_watergang_processed_2.loc[
+                ~self.overige_watergang_processed_2.index.isin(duiker_niet_nodig.index)
+            ].copy()
+            self.overige_watergang_processed_2_nodes = (
+                self.overige_watergang_processed_2_nodes[
+                    self.overige_watergang_processed_2_nodes["nodeID"].isin(
+                        self.overige_watergang_processed_2.node_start
+                    ) | 
+                    self.overige_watergang_processed_2_nodes["nodeID"].isin(
+                        self.overige_watergang_processed_2.node_end
+                    )
+                ]
+            )
+            logging.info(f"     - removed unnecessary culverts: {len(duiker_niet_nodig)}")
+
+            self.duiker_niet_nodig = self.duiker_nieuw_4[
+                self.duiker_nieuw_4["code"].isin(duiker_niet_nodig.code)
+            ].copy()
+            self.duiker_nieuw = self.duiker_nieuw_4[
+                ~self.duiker_nieuw_4["code"].isin(duiker_niet_nodig.code)
+            ].copy()
+
         if self.write_results:
             self.export_results_to_gpkg_or_nc(list_layers=[
+                "duiker_niet_nodig",
+                "duiker_nieuw",
                 "outflow_nodes_overig",
                 "overige_watergang_processed_2_nodes",
                 "overige_watergang_processed_2",
