@@ -118,6 +118,9 @@ class GeneratorDuikers(GeneratorBasis):
         filter_categorie_duikers: list[int] = None,
         filter_categorie_column: str = "categorie"
     ):
+        if self.duiker is None:
+            return
+
         if filter_categorie_duikers is None:
             duikers_to_convert = self.duiker.copy()
         else:
