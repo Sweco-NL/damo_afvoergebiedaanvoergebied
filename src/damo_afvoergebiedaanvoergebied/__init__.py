@@ -2,6 +2,12 @@
 #     run_generator_network_lumping,
 #     GeneratorNetworkLumping,
 # )
+
+from .generator_netwerk import (
+    run_generator_netwerk,
+    GeneratorNetwerk,
+)
+
 from .generator_gebiedsorde import (
     run_generator_gebiedsorde, 
     GeneratorGebiedsOrde

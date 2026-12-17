@@ -24,7 +24,6 @@ from ..utils.general_functions import (
     line_to_vertices,
     split_waterways_by_endpoints,
 )
-from .add_existing_duikers import connect_existing_duiker_to_waterline
 
 def _format_duration(duration_seconds: float) -> str:
     minutes, seconds = divmod(int(duration_seconds), 60)
@@ -87,13 +86,14 @@ class GeneratorDuikers(GeneratorBasis):
     duiker_niet_nodig: gpd.GeoDataFrame = None
     duiker_watergang: gpd.GeoDataFrame = None
 
+    hydroobject_preprocessed_1: gpd.GeoDataFrame = None
     # hydroobject including splits by existing culverts
     hydroobject_processed_0: gpd.GeoDataFrame = None
     # hydroobject including splits by existing and new culverts
     hydroobject_processed_1: gpd.GeoDataFrame = None
 
     # overige_watergang including existing culverts (and cut-up)
-    overige_watergang_preprocessed: gpd.GeoDataFrame = None
+    overige_watergang_preprocessed_1: gpd.GeoDataFrame = None
     # overige_watergang including splits by culverts
     overige_watergang_processed_0: gpd.GeoDataFrame = None
     # overige_watergang including splits by culverts and post process
@@ -109,63 +109,11 @@ class GeneratorDuikers(GeneratorBasis):
     folium_map: folium.Map = None
     folium_html_path: Path = None
 
-
-    def convert_known_culverts_to_waterlines(
-        self, 
-        max_distance_duikers: float = 3.0, 
-        min_line_length: float = 1.0,
-        point_tolerance: float = 1e-9,
-        filter_categorie_duikers: list[int] = None,
-        filter_categorie_column: str = "categorie"
-    ):
-        if self.duiker is None:
-            return
-
-        if filter_categorie_duikers is None:
-            duikers_to_convert = self.duiker.copy()
-        else:
-            duikers_to_convert = self.duiker[
-                self.duiker[filter_categorie_column].isin(filter_categorie_duikers)
-            ].copy()
-
-        hydroobject, overige_watergang, duiker_watergang, \
-            duiker_niet_verbonden, outflow_nodes_overig = (
-                connect_existing_duiker_to_waterline(
-                    hydroobject=self.hydroobject,
-                    overige_watergang=self.overige_watergang,
-                    duiker=duikers_to_convert,
-                    max_distance_duiker=max_distance_duikers,
-                    min_line_length=min_line_length,
-                    point_tolerance=point_tolerance,
-                )
-            )
-        # hydroobject
-        self.hydroobject_processed_0 = hydroobject.copy()
-        self.hydroobject = hydroobject.copy()
-
-        # overige watergangen
-        self.outflow_nodes_overig = outflow_nodes_overig.copy()
-        self.duiker_watergang = duiker_watergang.copy()
-
-        self.overige_watergang_preprocessed = pd.concat(
-            [overige_watergang, duiker_watergang]
-        )
-        self.overige_watergang = self.overige_watergang_preprocessed.copy()
-
-        # duikers niet gevonden
-        self.duiker_niet_verbonden = duiker_niet_verbonden.copy()
-
-        if self.write_results:
-            logging.info(
-                f"     - save overige watergangen preprocessed (including culverts)"
-            )
-            self.export_results_to_gpkg_or_nc(list_layers=[
-                "hydroobject_processed_0",
-                "overige_watergang_preprocessed",
-                "duiker_niet_verbonden",
-                "duiker_watergang"
-            ])
-
+    required_results: list[str] = [
+        "hydroobject_preprocessed_1",
+        "overige_watergang_preprocessed_1",
+        "outflow_nodes_overig"
+    ]
 
     def generate_vertices_along_waterlines(
         self,

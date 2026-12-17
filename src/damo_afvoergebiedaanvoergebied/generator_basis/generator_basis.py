@@ -302,13 +302,20 @@ class GeneratorBasis(BaseModel):
     def generate_or_use_preprocessed_hydroobject(
         self, waterline, preprocessed_file="preprocessed", snapping_distance=0.05
     ):
+        waterline_preprocessed_file = None
         files_in_dir = self.dir_results.glob("**/*")
-        waterline_preprocessed_file = Path(self.dir_results, f"{waterline}_{preprocessed_file}.gpkg")
-        
-        if waterline_preprocessed_file in files_in_dir:
+
+        for file in files_in_dir:
+            if (
+                f"{waterline}_{preprocessed_file}" in file.stem
+                and "nodes" not in file.stem
+                and file.stem in self.required_results
+            ):
+                waterline_preprocessed_file = file
+
+        if waterline_preprocessed_file is not None:
             logging.info(f"     - load dataset preprocessed {waterline}")
             gdf_waterline = gpd.read_file(waterline_preprocessed_file)
-
             return gdf_waterline
 
         else:

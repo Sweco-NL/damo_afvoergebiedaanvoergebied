@@ -36,15 +36,6 @@ def run_generator_duikers(
     start_time = time.perf_counter()
     culvert = GeneratorDuikers(path=path)
 
-    # convert all existing culverts to overige watergangen
-    culvert.convert_known_culverts_to_waterlines(
-        max_distance_duikers=6.0, 
-        min_line_length=1.0,
-        point_tolerance=1e-9,
-        filter_categorie_duikers=[3],
-        filter_categorie_column="categorie"
-    )
-
     # generate all vertices every 10 meters
     step_start_time = time.perf_counter()
     culvert.generate_vertices_along_waterlines()
